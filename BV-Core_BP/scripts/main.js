@@ -65,6 +65,25 @@ function getSpawn(slot) {
   }
 }
 
+
+function ensureLandingPlatform(dimension, location) {
+  const x = Math.floor(location.x);
+  const y = Math.floor(location.y);
+  const z = Math.floor(location.z);
+  const floorY = y - 1;
+  if (floorY < -64 || y > 319) {
+    throw new Error("Landing location is outside BV-Core dimension height limits.");
+  }
+
+  // JSON custom dimensions currently use void generation, so create a safe
+  // stone-brick landing pad and glass rails before sending a player there.
+  dimension.runCommand(`fill ${x - 4} ${floorY} ${z - 4} ${x + 4} ${floorY} ${z + 4} minecraft:stone_bricks`);
+  dimension.runCommand(`fill ${x - 4} ${floorY + 1} ${z - 4} ${x + 4} ${floorY + 2} ${z - 4} minecraft:glass`);
+  dimension.runCommand(`fill ${x - 4} ${floorY + 1} ${z + 4} ${x + 4} ${floorY + 2} ${z + 4} minecraft:glass`);
+  dimension.runCommand(`fill ${x - 4} ${floorY + 1} ${z - 4} ${x - 4} ${floorY + 2} ${z + 4} minecraft:glass`);
+  dimension.runCommand(`fill ${x + 4} ${floorY + 1} ${z - 4} ${x + 4} ${floorY + 2} ${z + 4} minecraft:glass`);
+}
+
 function parseSlot(value) {
   if (!/^\\d+$/.test(value || "")) return undefined;
   const slot = Number(value);
@@ -109,7 +128,9 @@ function handleCommand(player, rawMessage) {
     const spawn = getSpawn(slot);
     if (!spawn) return tell(player, "No spawn has been saved for this dimension yet.");
     try {
-      player.teleport({ x: spawn.x, y: spawn.y, z: spawn.z }, { dimension: getDimension(slot) });
+      const dimension = getDimension(slot);
+      ensureLandingPlatform(dimension, spawn);
+      player.teleport({ x: spawn.x, y: spawn.y, z: spawn.z }, { dimension });
       tell(player, `Teleported to ${getConfig(slot).name}'s spawn.`);
     } catch (error) {
       tell(player, "Teleport failed. Check that this dimension is available in this world.");
@@ -123,11 +144,17 @@ function handleCommand(player, rawMessage) {
     const slot = DIMENSION_IDS.indexOf(player.dimension.id) + 1;
     if (slot < 1) return tell(player, "Stand inside a BV-Core dimension to set its spawn.");
     const location = player.location;
-    setConfig(slot, "spawn", JSON.stringify({
+    const spawn = {
       x: Math.floor(location.x) + 0.5,
       y: Math.floor(location.y),
       z: Math.floor(location.z) + 0.5
-    }));
+    };
+    try {
+      ensureLandingPlatform(player.dimension, spawn);
+    } catch (error) {
+      return tell(player, "Could not build a safe spawn platform at this location.");
+    }
+    setConfig(slot, "spawn", JSON.stringify(spawn));
     return tell(player, `Saved spawn for ${getConfig(slot).name}.`);
   }
 
@@ -157,6 +184,7 @@ function handleCommand(player, rawMessage) {
     const spawn = getSpawn(slot);
     const target = spawn || { x: 0.5, y: 100, z: 0.5 };
     try {
+      ensureLandingPlatform(destination, target);
       player.teleport(target, { dimension: destination });
       tell(player, `Travelled to ${config.name}.`);
     } catch (error) {
