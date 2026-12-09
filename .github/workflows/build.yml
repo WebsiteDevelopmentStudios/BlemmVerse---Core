@@ -52,6 +52,6 @@ jobs:
         with:
           name: BV-Core-release
           path: |
-            BV-Core.mcaddon
-            BV-Core_BP/../BV-Core.mcpack
+            release/BV-Core.mcaddon
+            release/BV-Core.mcpack
           if-no-files-found: error
