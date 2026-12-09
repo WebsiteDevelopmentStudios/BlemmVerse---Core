@@ -178,16 +178,4 @@ world.beforeEvents.chatSend.subscribe((event) => {
   });
 });
 
-world.afterEvents.worldLoad.subscribe(() => {
-  for (let slot = 1; slot <= MAX_DIMENSIONS; slot++) {
-    if (typeof world.getDynamicProperty(property(slot, "enabled")) !== "boolean") {
-      setConfig(slot, "enabled", DEFAULTS.enabled);
-    }
-    if (typeof world.getDynamicProperty(property(slot, "name")) !== "string") {
-      setConfig(slot, "name", DEFAULTS.name(slot));
-    }
-  }
-  console.warn("[BV-Core] Loaded. Five custom dimension slots are configured.");
-});
-
 console.warn("[BV-Core] Script initialized.");
