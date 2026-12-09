@@ -40,7 +40,7 @@ jobs:
                   identifiers.append(identifier)
           assert set(identifiers) == {f"blemmverse:dimension_{i}" for i in range(1, 6)}
           assert manifest["dependencies"][0]["module_name"] == "@minecraft/server"
-          assert manifest["dependencies"][0]["version"] == "1.15.0"
+          assert manifest["dependencies"][0]["version"] == "2.1.0"
           print("Manifest, script, stable API dependency, and all five dimension definitions validated.")
           PY
           node --check BV-Core_BP/scripts/main.js
