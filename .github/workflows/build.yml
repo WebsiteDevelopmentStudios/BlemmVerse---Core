@@ -23,6 +23,7 @@ jobs:
           root = Path("BV-Core_BP")
           manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
           assert manifest["header"]["name"] == "BV-Core"
+          assert manifest["header"]["min_engine_version"] == [1, 26, 50]
           assert (root / "scripts/main.js").is_file()
           dimensions = sorted((root / "dimensions").glob("*.json"))
           assert len(dimensions) == 5, f"Expected exactly 5 custom dimensions, found {len(dimensions)}"
@@ -33,10 +34,11 @@ jobs:
                   dimension = data["minecraft:dimension"]
                   identifier = dimension["description"]["identifier"]
                   assert identifier.startswith("blemmverse:dimension_")
-                  assert "minecraft:generation" in dimension["components"]
-                  assert "minecraft:generator" not in dimension["components"]
+                  assert data["format_version"] == "1.26.50"
+                  assert dimension["components"]["minecraft:generation"]["generator_type"] == "void"
+                  assert dimension["components"]["minecraft:dimension_height"] == {"min_y": -64, "height_range": 384}
                   identifiers.append(identifier)
-          assert len(set(identifiers)) == 5
+          assert set(identifiers) == {f"blemmverse:dimension_{i}" for i in range(1, 6)}
           assert manifest["dependencies"][0]["module_name"] == "@minecraft/server"
           assert manifest["dependencies"][0]["version"] == "1.15.0"
           print("Manifest, script, stable API dependency, and all five dimension definitions validated.")
@@ -55,6 +57,24 @@ jobs:
           cp BV-Core.mcpack release/
           cd release
           zip -r BV-Core.mcaddon BV-Core.mcpack
+
+      - name: Validate installable archives
+        run: |
+          python - <<'PY'
+          import io, zipfile
+          with zipfile.ZipFile("release/BV-Core.mcpack") as pack:
+              names = set(pack.namelist())
+              assert "manifest.json" in names
+              assert "scripts/main.js" in names
+              assert len([n for n in names if n.startswith("dimensions/") and n.endswith(".json")]) == 5
+          with zipfile.ZipFile("release/BV-Core.mcaddon") as addon:
+              names = addon.namelist()
+              assert names == ["BV-Core.mcpack"], names
+              with zipfile.ZipFile(io.BytesIO(addon.read("BV-Core.mcpack"))) as pack:
+                  assert "manifest.json" in pack.namelist()
+                  assert "scripts/main.js" in pack.namelist()
+          print("Both installable archives contain the expected pack files.")
+          PY
 
       - name: Upload installable files
         uses: actions/upload-artifact@v4
