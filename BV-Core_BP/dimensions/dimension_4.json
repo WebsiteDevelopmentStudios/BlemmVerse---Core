@@ -1,10 +1,17 @@
 {
   "format_version": "1.17.0",
   "minecraft:dimension": {
-    "description": { "identifier": "blemmverse:dimension_4" },
+    "description": {
+      "identifier": "blemmverse:dimension_4"
+    },
     "components": {
-      "minecraft:dimension_bounds": { "min": -64, "max": 320 },
-      "minecraft:generator": { "type": "overworld" }
+      "minecraft:dimension_bounds": {
+        "min": -64,
+        "max": 320
+      },
+      "minecraft:generation": {
+        "generator_type": "overworld"
+      }
     }
   }
 }
