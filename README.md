@@ -25,6 +25,7 @@ Commands use the `!bv` chat prefix to avoid conflicting with native slash comman
 - `!bv list`
 - `!bv info <1-5>`
 - `!bv tp <1-5>`
+- `!bv return` - return to your saved Overworld location
 - `!bv spawn`
 - `!bv setspawn` (admin)
 - `!bv resetspawn <1-5>` (admin)
