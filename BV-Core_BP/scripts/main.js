@@ -53,19 +53,90 @@ function getSavedSpawn(slot) {
 function saveSpawn(slot, p) {
   setConfig(slot, "spawn", JSON.stringify({ x: Math.floor(p.x) + 0.5, y: Math.floor(p.y), z: Math.floor(p.z) + 0.5 }));
 }
-function terrainHeight(x, z, type) {
-  // Use absolute world coordinates so neighboring chunks share identical terrain edges.
-  const broad = Math.sin(x * 0.018) * 13 + Math.cos(z * 0.021) * 11;
-  const detail = Math.sin((x + z) * 0.065) * 3 + Math.cos((x - z) * 0.052) * 2;
-  const rolling = broad + detail;
-  if (type === "nether") return Math.max(42, Math.min(95, Math.floor(68 + rolling * 0.55)));
-  if (type === "end") return Math.max(48, Math.min(88, Math.floor(66 + rolling * 0.35)));
-  return Math.max(55, Math.min(100, Math.floor(68 + rolling * 0.55)));
+function hash2(x, z, seed = 0) {
+  let n = Math.imul(x, 374761393) + Math.imul(z, 668265263) + Math.imul(seed, 1442695041);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
 }
-function blocksFor(type) {
-  if (type === "nether") return { stone: "minecraft:netherrack", surface: "minecraft:netherrack", soil: "minecraft:netherrack" };
-  if (type === "end") return { stone: "minecraft:end_stone", surface: "minecraft:end_stone", soil: "minecraft:end_stone" };
-  return { stone: "minecraft:stone", surface: "minecraft:grass_block", soil: "minecraft:dirt" };
+function smoothNoise(x, z, scale, seed = 0) {
+  const gx = Math.floor(x / scale), gz = Math.floor(z / scale);
+  const fx = (x / scale) - gx, fz = (z / scale) - gz;
+  const sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz);
+  const a = hash2(gx, gz, seed), b = hash2(gx + 1, gz, seed);
+  const c = hash2(gx, gz + 1, seed), d = hash2(gx + 1, gz + 1, seed);
+  const top = a + (b - a) * sx, bottom = c + (d - c) * sx;
+  return top + (bottom - top) * sz;
+}
+function biomeAt(x, z) {
+  const climate = smoothNoise(x, z, 190, 11);
+  const moisture = smoothNoise(x, z, 145, 23);
+  const weird = smoothNoise(x, z, 90, 37);
+  if (climate < 0.19) return "snow";
+  if (climate > 0.79 && moisture < 0.42) return "desert";
+  if (moisture > 0.76 && climate > 0.38 && climate < 0.72) return "jungle";
+  if (moisture < 0.28 && climate > 0.48) return "savanna";
+  if (weird > 0.79) return "mountains";
+  if (moisture > 0.54) return "forest";
+  if (moisture > 0.43) return "birch";
+  return "plains";
+}
+function terrainHeight(x, z, type) {
+  const broad = (smoothNoise(x, z, 115, 3) - 0.5) * 34;
+  const hills = (smoothNoise(x, z, 34, 5) - 0.5) * 13;
+  const detail = (smoothNoise(x, z, 12, 7) - 0.5) * 4;
+  const biome = biomeAt(x, z);
+  if (type === "nether") return Math.max(38, Math.min(112, Math.floor(68 + broad * 0.5 + hills)));
+  if (type === "end") return Math.max(42, Math.min(100, Math.floor(66 + broad * 0.35 + hills * 0.6)));
+  let height = 68 + broad + hills + detail;
+  if (biome === "mountains") height += 35 + smoothNoise(x, z, 22, 91) * 30;
+  if (biome === "desert") height -= 3;
+  if (biome === "snow") height += 5;
+  if (smoothNoise(x, z, 250, 101) < 0.16) height = Math.min(height, 61); // broad ocean basins
+  return Math.max(42, Math.min(180, Math.floor(height)));
+}
+function surfaceBlocks(biome) {
+  if (biome === "desert") return { top: "minecraft:sand", soil: "minecraft:sandstone" };
+  if (biome === "snow") return { top: "minecraft:snow", soil: "minecraft:grass_block" };
+  if (biome === "savanna") return { top: "minecraft:grass_block", soil: "minecraft:dirt" };
+  if (biome === "mountains") return { top: "minecraft:stone", soil: "minecraft:stone" };
+  return { top: "minecraft:grass_block", soil: "minecraft:dirt" };
+}
+function placeTree(dimension, x, y, z, biome, seed) {
+  const roll = hash2(x, z, seed);
+  if (biome === "plains" && roll > 0.018) return;
+  if (biome === "desert" || biome === "mountains") return;
+  if (biome === "savanna" && roll > 0.045) return;
+  if ((biome === "forest" || biome === "birch" || biome === "jungle" || biome === "snow") && roll > 0.16) return;
+  const jungle = biome === "jungle";
+  const height = jungle ? 7 + Math.floor(roll * 4) : biome === "snow" ? 5 : 4 + Math.floor(roll * 3);
+  const trunk = biome === "birch" ? "minecraft:birch_log" : biome === "jungle" ? "minecraft:jungle_log" : biome === "savanna" ? "minecraft:acacia_log" : biome === "snow" ? "minecraft:spruce_log" : "minecraft:oak_log";
+  const leaves = biome === "birch" ? "minecraft:birch_leaves" : biome === "jungle" ? "minecraft:jungle_leaves" : biome === "savanna" ? "minecraft:acacia_leaves" : biome === "snow" ? "minecraft:spruce_leaves" : "minecraft:oak_leaves";
+  for (let dy = 0; dy < height; dy++) {
+    const block = dimension.getBlock({ x, y: y + dy, z });
+    if (block) block.setType(trunk);
+  }
+  const crownY = y + height - 2;
+  const radius = jungle ? 3 : 2;
+  for (let dx = -radius; dx <= radius; dx++) for (let dz = -radius; dz <= radius; dz++) {
+    for (let dy = 0; dy <= 3; dy++) {
+      if (Math.abs(dx) + Math.abs(dz) > radius + (dy === 1 ? 1 : 0)) continue;
+      if (dy === 3 && hash2(x + dx, z + dz, seed + 5) > 0.35) continue;
+      const block = dimension.getBlock({ x: x + dx, y: crownY + dy, z: z + dz });
+      if (block && block.typeId === "minecraft:air") block.setType(leaves);
+    }
+  }
+}
+function oreAt(x, y, z) {
+  const roll = hash2(x * 17 + y * 3, z * 19 - y * 5, 313);
+  if (y < -48 && roll > 0.997) return "minecraft:diamond_ore";
+  if (y < 16 && roll > 0.994) return "minecraft:diamond_ore";
+  if (y < 32 && roll > 0.991) return "minecraft:gold_ore";
+  if (y < 64 && roll > 0.986) return "minecraft:iron_ore";
+  if (y < 96 && roll > 0.984) return "minecraft:coal_ore";
+  if (y < 40 && roll > 0.978) return "minecraft:redstone_ore";
+  if (y < 32 && roll > 0.976) return "minecraft:lapis_ore";
+  if (y < 24 && roll > 0.972) return "minecraft:copper_ore";
+  return undefined;
 }
 function chunkKey(slot, cx, cz) { return `${slot}:${cx}:${cz}`; }
 function queueChunk(slot, cx, cz) {
@@ -94,26 +165,63 @@ function queueNearbyChunks(player, slot, radius = 1) {
 function* generateChunk(slot, cx, cz) {
   const config = getConfig(slot);
   const dimension = getDimension(slot);
-  const material = blocksFor(config.type);
   const minX = cx * 16, minZ = cz * 16;
-  // Probe the chunk before doing any work. Unloaded chunks are retried when the player approaches.
   let probe;
   try { probe = dimension.getBlock({ x: minX + 8, y: 80, z: minZ + 8 }); } catch {}
   if (!probe) return false;
+  const treeCandidates = [];
   for (let x = minX; x < minX + 16; x++) {
     for (let z = minZ; z < minZ + 16; z++) {
+      const biome = biomeAt(x, z);
       const h = terrainHeight(x, z, config.type);
-      // Only place the five terrain layers needed for a solid surface; avoid a 300-block-deep wall.
-      for (let y = h - 5; y < h; y++) {
-        let block;
-        try { block = dimension.getBlock({ x, y, z }); } catch {}
+      const surface = surfaceBlocks(biome);
+      const ocean = config.type === "overworld" && h < 62;
+      const topY = ocean ? 62 : h;
+      for (let y = BUILD_MIN_Y; y <= topY; y++) {
+        const block = dimension.getBlock({ x, y, z });
         if (!block) return false;
-        if (y === h - 1) block.setType(material.surface);
-        else if (y >= h - 3) block.setType(material.soil);
-        else block.setType(material.stone);
+        if (y === BUILD_MIN_Y) { block.setType("minecraft:bedrock"); continue; }
+        if (y > h) {
+          if (ocean && y <= 62) block.setType("minecraft:water");
+          else block.setType("minecraft:air");
+          continue;
+        }
+        // Cave pockets are deterministic and connect naturally across chunk borders.
+        const cave = y < h - 5 && y > BUILD_MIN_Y + 4 &&
+          smoothNoise(x + y * 2, z - y, 17, 707) > 0.79 &&
+          smoothNoise(x - y, z + y * 3, 9, 709) > 0.64;
+        if (cave) { block.setType("minecraft:air"); continue; }
+        if (y <= 0) block.setType(y === 0 ? "minecraft:deepslate" : "minecraft:deepslate");
+        else if (y === h) block.setType(surface.top);
+        else if (y >= h - 3) block.setType(surface.soil);
+        else {
+          const ore = config.type === "overworld" || config.type === "lifesteal" ? oreAt(x, y, z) : undefined;
+          block.setType(ore || (y <= 0 ? "minecraft:deepslate" : "minecraft:stone"));
+        }
+        yield;
+      }
+      if (!ocean && (config.type === "overworld" || config.type === "lifesteal")) {
+        if (biome === "snow" && h < 110) {
+          const snow = dimension.getBlock({ x, y: h + 1, z });
+          if (snow) snow.setType("minecraft:snow_layer");
+        }
+        const treeRoll = hash2(x, z, 991);
+        if (treeRoll > 0.91) treeCandidates.push({ x, y: h + 1, z, biome, seed: 991 });
+        if (biome === "plains" && treeRoll < 0.035) {
+          const flower = dimension.getBlock({ x, y: h + 1, z });
+          if (flower) flower.setType(treeRoll < 0.012 ? "minecraft:poppy" : "minecraft:dandelion");
+        } else if (biome !== "desert" && treeRoll < 0.09) {
+          const grass = dimension.getBlock({ x, y: h + 1, z });
+          if (grass) grass.setType("minecraft:short_grass");
+        }
       }
       yield;
     }
+  }
+  // Place trees after terrain so their trunks and canopies are not overwritten by later columns.
+  for (const tree of treeCandidates) {
+    placeTree(dimension, tree.x, tree.y, tree.z, tree.biome, tree.seed);
+    yield;
   }
   return true;
 }
