@@ -68,6 +68,10 @@ function chunkKey(slot, cx, cz) { return `${slot}:${cx}:${cz}`; }
 function queueChunk(slot, cx, cz) {
   const key = chunkKey(slot, cx, cz);
   if (GENERATED.has(key) || QUEUED.has(key)) return;
+  if (world.getDynamicProperty(property(slot, `chunk:${cx}:${cz}`)) === true) {
+    GENERATED.add(key);
+    return;
+  }
   QUEUED.add(key);
   CHUNK_QUEUE.push({ slot, cx, cz, key });
 }
@@ -99,7 +103,7 @@ function* generateChunk(slot, cx, cz) {
       for (let y = BUILD_MIN_Y; y < h; y++) {
         let block;
         try { block = dimension.getBlock({ x, y, z }); } catch { block = undefined; }
-        if (!block) continue; // The chunk may not be loaded yet; it will be queued again as the player approaches.
+        if (!block) throw new Error(`Chunk ${cx},${cz} is not fully loaded yet; it will retry when the player gets closer.`);
         if (y === BUILD_MIN_Y) block.setType("minecraft:bedrock");
         else if (y === h - 1) block.setType(material.surface);
         else if (y >= h - 3) block.setType(material.soil);
