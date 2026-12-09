@@ -85,7 +85,7 @@ function ensureLandingPlatform(dimension, location) {
 }
 
 function parseSlot(value) {
-  if (!/^\\d+$/.test(value || "")) return undefined;
+  if (!/^\d+$/.test(value || "")) return undefined;
   const slot = Number(value);
   return Number.isInteger(slot) && slot >= 1 && slot <= MAX_DIMENSIONS ? slot : undefined;
 }
@@ -116,7 +116,7 @@ function listDimensions(player) {
 }
 
 function handleCommand(player, rawMessage) {
-  const args = rawMessage.trim().split(/\\s+/);
+  const args = rawMessage.trim().split(/\s+/);
   const command = (args[1] || "help").toLowerCase();
 
   if (command === "help") return sendHelp(player);
@@ -223,7 +223,7 @@ function handleCommand(player, rawMessage) {
 
 world.beforeEvents.chatSend.subscribe((event) => {
   const message = event.message.trim();
-  if (!/^!bv(?:\\s|$)/i.test(message)) return;
+  if (!/^!bv(?:\s|$)/i.test(message)) return;
   event.cancel = true;
   const player = event.sender;
   system.run(() => {
