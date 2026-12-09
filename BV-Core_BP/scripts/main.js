@@ -50,7 +50,10 @@ function getSpawn(slot) {
     if (
       typeof parsed.x !== "number" ||
       typeof parsed.y !== "number" ||
-      typeof parsed.z !== "number"
+      typeof parsed.z !== "number" ||
+      !Number.isFinite(parsed.x) ||
+      !Number.isFinite(parsed.y) ||
+      !Number.isFinite(parsed.z)
     ) return undefined;
     return parsed;
   } catch {
@@ -58,38 +61,43 @@ function getSpawn(slot) {
   }
 }
 
-function sendHelp(player) {
-  tell(player, "Commands:");
-  player.sendMessage("§b!bv help §7- show this help");
-  player.sendMessage("§b!bv list §7- list the five custom dimensions");
-  player.sendMessage("§b!bv info <1-5> §7- show dimension details");
-  player.sendMessage("§b!bv tp <1-5> §7- travel to a dimension");
-  player.sendMessage("§b!bv spawn §7- travel to this dimension's saved spawn");
-  player.sendMessage("§b!bv setspawn §7- save this dimension's spawn (admin)");
-  player.sendMessage("§b!bv name <1-5> <name> §7- rename a dimension (admin)");
-  player.sendMessage("§b!bv enable <1-5> / !bv disable <1-5> §7- toggle access (admin)");
-  player.sendMessage("§7Admin permission: player tag §fbv.admin");
-}
-
 function parseSlot(value) {
+  if (!/^\\d+$/.test(value || "")) return undefined;
   const slot = Number(value);
   return Number.isInteger(slot) && slot >= 1 && slot <= MAX_DIMENSIONS ? slot : undefined;
 }
 
+function sendHelp(player) {
+  tell(player, "Commands:");
+  player.sendMessage("§b!bv help §7- show this help");
+  player.sendMessage("§b!bv list §7- list all five custom dimensions");
+  player.sendMessage("§b!bv info <1-5> §7- show dimension details");
+  player.sendMessage("§b!bv tp <1-5> §7- travel to a dimension");
+  player.sendMessage("§b!bv spawn §7- return to this dimension's saved spawn");
+  player.sendMessage("§b!bv setspawn §7- save this dimension's spawn (admin)");
+  player.sendMessage("§b!bv resetspawn <1-5> §7- clear a saved spawn (admin)");
+  player.sendMessage("§b!bv name <1-5> <name> §7- rename a dimension (admin)");
+  player.sendMessage("§b!bv enable <1-5> / !bv disable <1-5> §7- toggle travel access (admin)");
+  player.sendMessage("§7Admin permission: player tag §fbv.admin");
+}
+
+function listDimensions(player) {
+  tell(player, "Custom dimensions (maximum 5):");
+  for (let slot = 1; slot <= MAX_DIMENSIONS; slot++) {
+    const config = getConfig(slot);
+    const available = getDimension(slot);
+    const state = config.enabled ? "§aEnabled" : "§cDisabled";
+    const loaded = available ? "§aRegistered" : "§cUnavailable";
+    player.sendMessage(`§b${slot}. §f${config.name} §7- ${state} §7| ${loaded}`);
+  }
+}
+
 function handleCommand(player, rawMessage) {
-  const args = rawMessage.trim().split(/\s+/);
+  const args = rawMessage.trim().split(/\\s+/);
   const command = (args[1] || "help").toLowerCase();
 
   if (command === "help") return sendHelp(player);
-
-  if (command === "list") {
-    tell(player, "Custom dimensions (maximum 5):");
-    for (let slot = 1; slot <= MAX_DIMENSIONS; slot++) {
-      const config = getConfig(slot);
-      player.sendMessage(`§b${slot}. §f${config.name} §7- ${config.enabled ? "§aEnabled" : "§cDisabled"}`);
-    }
-    return;
-  }
+  if (command === "list" || command === "status") return listDimensions(player);
 
   if (command === "spawn") {
     const slot = DIMENSION_IDS.indexOf(player.dimension.id) + 1;
@@ -99,8 +107,9 @@ function handleCommand(player, rawMessage) {
     try {
       player.teleport({ x: spawn.x, y: spawn.y, z: spawn.z }, { dimension: getDimension(slot) });
       tell(player, `Teleported to ${getConfig(slot).name}'s spawn.`);
-    } catch {
+    } catch (error) {
       tell(player, "Teleport failed. Check that this dimension is available in this world.");
+      console.warn(`[BV-Core] Spawn teleport failed: ${error}`);
     }
     return;
   }
@@ -119,11 +128,14 @@ function handleCommand(player, rawMessage) {
   }
 
   const slot = parseSlot(args[2]);
+
   if (command === "info") {
     if (!slot) return tell(player, "Usage: !bv info <1-5>");
     const config = getConfig(slot);
     const spawn = getSpawn(slot);
-    tell(player, `${config.name} | ${config.enabled ? "Enabled" : "Disabled"} | ${DIMENSION_IDS[slot - 1]}`);
+    const available = !!getDimension(slot);
+    tell(player, `${config.name} | ${config.enabled ? "Enabled" : "Disabled"} | ${available ? "Registered" : "Unavailable"}`);
+    tell(player, `ID: ${DIMENSION_IDS[slot - 1]}`);
     return tell(player, spawn ? `Spawn: ${Math.floor(spawn.x)}, ${Math.floor(spawn.y)}, ${Math.floor(spawn.z)}` : "Spawn: not set");
   }
 
@@ -131,15 +143,21 @@ function handleCommand(player, rawMessage) {
     if (!slot) return tell(player, "Usage: !bv tp <1-5>");
     const config = getConfig(slot);
     if (!config.enabled) return tell(player, "That dimension is currently disabled.");
-    const destination = getDimension(slot);
-    if (!destination) return tell(player, "That dimension is not available. Make sure BV-Core is installed in this world.");
+    let destination;
+    try {
+      destination = getDimension(slot);
+    } catch (error) {
+      console.warn(`[BV-Core] Dimension lookup failed: ${error}`);
+    }
+    if (!destination) return tell(player, "That dimension is unavailable. Confirm the pack is enabled in this world.");
     const spawn = getSpawn(slot);
     const target = spawn || { x: 0.5, y: 100, z: 0.5 };
     try {
       player.teleport(target, { dimension: destination });
       tell(player, `Travelled to ${config.name}.`);
-    } catch {
-      tell(player, "Teleport failed. The destination may not be loaded or available on this host.");
+    } catch (error) {
+      tell(player, "Teleport failed. The destination may not be available on this host.");
+      console.warn(`[BV-Core] Dimension teleport failed: ${error}`);
     }
     return;
   }
@@ -147,7 +165,8 @@ function handleCommand(player, rawMessage) {
   if (command === "name") {
     if (!isAdmin(player)) return tell(player, "You do not have permission. Admin tag: bv.admin");
     if (!slot || args.length < 4) return tell(player, "Usage: !bv name <1-5> <name>");
-    const name = args.slice(3).join(" ").slice(0, 40);
+    const name = args.slice(3).join(" ").trim().slice(0, 40);
+    if (!name) return tell(player, "Dimension name cannot be empty.");
     setConfig(slot, "name", name);
     return tell(player, `Dimension ${slot} renamed to ${name}.`);
   }
@@ -157,23 +176,30 @@ function handleCommand(player, rawMessage) {
     if (!slot) return tell(player, `Usage: !bv ${command} <1-5>`);
     const enabled = command === "enable";
     setConfig(slot, "enabled", enabled);
-    return tell(player, `Dimension ${slot} is now ${enabled ? "enabled" : "disabled"}.`);
+    return tell(player, `Dimension ${slot} is now ${enabled ? "enabled" : "disabled"} for travel.`);
+  }
+
+  if (command === "resetspawn") {
+    if (!isAdmin(player)) return tell(player, "You do not have permission. Admin tag: bv.admin");
+    if (!slot) return tell(player, "Usage: !bv resetspawn <1-5>");
+    world.setDynamicProperty(property(slot, "spawn"), undefined);
+    return tell(player, `Cleared the saved spawn for dimension ${slot}.`);
   }
 
   tell(player, "Unknown command. Use !bv help.");
 }
 
 world.beforeEvents.chatSend.subscribe((event) => {
-  if (!event.message.trim().toLowerCase().startsWith("!bv")) return;
+  const message = event.message.trim();
+  if (!/^!bv(?:\\s|$)/i.test(message)) return;
   event.cancel = true;
   const player = event.sender;
-  const message = event.message;
   system.run(() => {
     try {
       handleCommand(player, message);
     } catch (error) {
       tell(player, "Something went wrong while running that command.");
-      console.warn(`[BV-Core] ${error}`);
+      console.warn(`[BV-Core] Command error: ${error}`);
     }
   });
 });
