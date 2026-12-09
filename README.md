@@ -4,6 +4,8 @@
 
 ## Current design
 
+Current milestone: initial BV-Core scaffold committed to `main`; the GitHub Actions package workflow validates JSON and builds the `.mcaddon` artifact.
+
 - Five predeclared custom dimensions: `blemmverse:dimension_1` through `blemmverse:dimension_5`.
 - Vanilla Overworld, Nether, and End are not managed and do not count toward the five-dimension limit.
 - Persistent dimension names, enabled/disabled state, and per-dimension spawn points are stored as world dynamic properties.
