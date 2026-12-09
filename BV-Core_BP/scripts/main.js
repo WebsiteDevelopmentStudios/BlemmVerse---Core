@@ -66,6 +66,36 @@ function getSpawn(slot) {
 }
 
 
+
+function saveOverworldReturn(player) {
+  if (player.dimension.id !== "minecraft:overworld") return;
+  const location = player.location;
+  player.setDynamicProperty("bvcore:return", JSON.stringify({
+    dimension: "minecraft:overworld",
+    x: location.x,
+    y: location.y,
+    z: location.z
+  }));
+}
+
+function getOverworldReturn(player) {
+  const raw = player.getDynamicProperty("bvcore:return");
+  if (typeof raw === "string") {
+    try {
+      const saved = JSON.parse(raw);
+      if (
+        saved.dimension === "minecraft:overworld" &&
+        Number.isFinite(saved.x) &&
+        Number.isFinite(saved.y) &&
+        Number.isFinite(saved.z)
+      ) return { x: saved.x, y: saved.y, z: saved.z };
+    } catch {
+      // Fall back to the world's configured spawn.
+    }
+  }
+  return world.getDefaultSpawnLocation();
+}
+
 function ensureLandingPlatform(dimension, location) {
   const x = Math.floor(location.x);
   const y = Math.floor(location.y);
@@ -97,6 +127,7 @@ function sendHelp(player) {
   player.sendMessage("§b!bv info <1-5> §7- show dimension details");
   player.sendMessage("§b!bv tp <1-5> §7- travel to a dimension");
   player.sendMessage("§b!bv spawn §7- return to this dimension's saved spawn");
+  player.sendMessage("§b!bv return §7- return to your saved Overworld location");
   player.sendMessage("§b!bv setspawn §7- save this dimension's spawn (admin)");
   player.sendMessage("§b!bv resetspawn <1-5> §7- clear a saved spawn (admin)");
   player.sendMessage("§b!bv name <1-5> <name> §7- rename a dimension (admin)");
@@ -121,6 +152,20 @@ function handleCommand(player, rawMessage) {
 
   if (command === "help") return sendHelp(player);
   if (command === "list" || command === "status") return listDimensions(player);
+
+  if (command === "return") {
+    if (player.dimension.id === "minecraft:overworld") return tell(player, "You are already in the Overworld.");
+    try {
+      const overworld = world.getDimension("minecraft:overworld");
+      player.teleport(getOverworldReturn(player), { dimension: overworld });
+      return tell(player, "Returned to the Overworld.");
+    } catch (error) {
+      tell(player, "Could not return you to the Overworld.");
+      console.warn("[BV-Core] Overworld return failed: " + error);
+      return;
+    }
+  }
+
 
   if (command === "spawn") {
     const slot = DIMENSION_IDS.indexOf(player.dimension.id) + 1;
@@ -184,6 +229,7 @@ function handleCommand(player, rawMessage) {
     const spawn = getSpawn(slot);
     const target = spawn || { x: 0.5, y: 100, z: 0.5 };
     try {
+      saveOverworldReturn(player);
       ensureLandingPlatform(destination, target);
       player.teleport(target, { dimension: destination });
       tell(player, `Travelled to ${config.name}.`);
