@@ -9,7 +9,7 @@ const PREFIX = "§8[§bBV-Core§8] §r";
 const MAX_DIMENSIONS = 5;
 const CUSTOM_DIMENSION_IDS = Array.from(
   { length: MAX_DIMENSIONS },
-  (_, index) => \`blemmverse:dimension_\${index + 1}\`
+  (_, index) => `blemmverse:dimension_${index + 1}`
 );
 const TYPES = ["overworld", "nether", "end", "oneblock", "lifesteal"];
 const TYPE_DIMENSIONS = {
@@ -20,10 +20,10 @@ const TYPE_DIMENSIONS = {
   lifesteal: "minecraft:overworld"
 };
 const PROPERTY_PREFIX = "bvcore:";
-const DEFAULTS = { enabled: true, name: (slot) => \`Dimension \${slot}\`, type: "overworld" };
+const DEFAULTS = { enabled: true, name: (slot) => `Dimension ${slot}`, type: "overworld" };
 
-function property(slot, key) { return \`\${PROPERTY_PREFIX}\${slot}:\${key}\`; }
-function tell(player, message) { player.sendMessage(\`\${PREFIX}\${message}\`); }
+function property(slot, key) { return `${PROPERTY_PREFIX}${slot}:${key}`; }
+function tell(player, message) { player.sendMessage(`${PREFIX}${message}`); }
 function isAdmin(player) { return player.hasTag("bv.admin"); }
 function getConfig(slot) {
   const enabled = world.getDynamicProperty(property(slot, "enabled"));
@@ -83,11 +83,11 @@ function ensureLandingPlatform(dimension, location) {
   const x = Math.floor(location.x), y = Math.floor(location.y), z = Math.floor(location.z);
   const floorY = y - 1;
   if (floorY < -64 || y > 319) throw new Error("Spawn outside custom dimension bounds.");
-  dimension.runCommand(\`fill \${x-4} \${floorY} \${z-4} \${x+4} \${floorY} \${z+4} minecraft:stone_bricks\`);
-  dimension.runCommand(\`fill \${x-4} \${floorY+1} \${z-4} \${x+4} \${floorY+2} \${z-4} minecraft:glass\`);
-  dimension.runCommand(\`fill \${x-4} \${floorY+1} \${z+4} \${x+4} \${floorY+2} \${z+4} minecraft:glass\`);
-  dimension.runCommand(\`fill \${x-4} \${floorY+1} \${z-4} \${x-4} \${floorY+2} \${z+4} minecraft:glass\`);
-  dimension.runCommand(\`fill \${x+4} \${floorY+1} \${z-4} \${x+4} \${floorY+2} \${z+4} minecraft:glass\`);
+  dimension.runCommand(`fill ${x-4} ${floorY} ${z-4} ${x+4} ${floorY} ${z+4} minecraft:stone_bricks`);
+  dimension.runCommand(`fill ${x-4} ${floorY+1} ${z-4} ${x+4} ${floorY+2} ${z-4} minecraft:glass`);
+  dimension.runCommand(`fill ${x-4} ${floorY+1} ${z+4} ${x+4} ${floorY+2} ${z+4} minecraft:glass`);
+  dimension.runCommand(`fill ${x-4} ${floorY+1} ${z-4} ${x-4} ${floorY+2} ${z+4} minecraft:glass`);
+  dimension.runCommand(`fill ${x+4} ${floorY+1} ${z-4} ${x+4} ${floorY+2} ${z+4} minecraft:glass`);
 }
 
 function handle(player, action, args = []) {
@@ -100,7 +100,7 @@ function handle(player, action, args = []) {
     tell(player, "Dimension slots (maximum 5):");
     for (let slot=1; slot<=MAX_DIMENSIONS; slot++) {
       const c=getConfig(slot);
-      tell(player, \`\${slot}. \${c.name} [\${c.type}] - \${c.enabled ? "Enabled" : "Disabled"}\`);
+      tell(player, `${slot}. ${c.name} [${c.type}] - ${c.enabled ? "Enabled" : "Disabled"}`);
     }
     return;
   }
@@ -109,7 +109,7 @@ function handle(player, action, args = []) {
     try {
       player.teleport(getOverworldReturn(player), { dimension: world.getDimension("minecraft:overworld") });
       tell(player, "Returned to your saved Overworld location.");
-    } catch (e) { tell(player, "Could not return to the Overworld."); console.warn(\`[BV-Core] Return error: \${e}\`); }
+    } catch (e) { tell(player, "Could not return to the Overworld."); console.warn(`[BV-Core] Return error: ${e}`); }
     return;
   }
   const slot=parseSlot(args[0]);
@@ -119,19 +119,19 @@ function handle(player, action, args = []) {
     if (!slot || !TYPES.includes(type)) return tell(player, "Usage: /bv:create <1-5> <overworld|nether|end|oneblock|lifesteal>");
     setConfig(slot, "type", type);
     setConfig(slot, "enabled", true);
-    return tell(player, \`Slot \${slot} configured as \${type}. This selects a destination preset; it does not create a separate vanilla world save.\`);
+    return tell(player, `Slot ${slot} configured as ${type}. This selects a destination preset; it does not create a separate vanilla world save.`);
   }
   if (action === "info") {
     if (!slot) return tell(player, "Usage: /bv:info <1-5>");
     const c=getConfig(slot);
-    return tell(player, \`\${c.name} | Type: \${c.type} | \${c.enabled ? "Enabled" : "Disabled"} | Spawn: \${getSavedSpawn(slot) ? "saved" : "default"}\`);
+    return tell(player, `${c.name} | Type: ${c.type} | ${c.enabled ? "Enabled" : "Disabled"} | Spawn: ${getSavedSpawn(slot) ? "saved" : "default"}`);
   }
   if (action === "tp") {
     if (!slot) return tell(player, "Usage: /bv:tp <1-5>");
     const c=getConfig(slot);
     if (!c.enabled) return tell(player, "That slot is disabled.");
     if ((c.type === "oneblock" || c.type === "lifesteal")) {
-      return tell(player, \`\${c.type} requires its companion add-on integration. That integration is not installed/configured yet.\`);
+      return tell(player, `${c.type} requires its companion add-on integration. That integration is not installed/configured yet.`);
     }
     try {
       const dimension=targetDimension(slot);
@@ -139,8 +139,8 @@ function handle(player, action, args = []) {
       if (c.type.startsWith("custom")) ensureLandingPlatform(dimension, spawn);
       saveOverworldReturn(player);
       player.teleport(spawn, { dimension });
-      tell(player, \`Travelled to \${c.name} (\${c.type}).\`);
-    } catch (e) { tell(player, "Teleport failed. Check the destination and world settings."); console.warn(\`[BV-Core] TP error: \${e}\`); }
+      tell(player, `Travelled to ${c.name} (${c.type}).`);
+    } catch (e) { tell(player, "Teleport failed. Check the destination and world settings."); console.warn(`[BV-Core] TP error: ${e}`); }
     return;
   }
   if (action === "setspawn") {
@@ -148,14 +148,14 @@ function handle(player, action, args = []) {
     if (!slot) return tell(player, "Usage: /bv:setspawn <1-5>");
     if (player.dimension.id !== TYPE_DIMENSIONS[getConfig(slot).type]) return tell(player, "Stand in the selected destination dimension before setting this slot's spawn.");
     setSavedSpawn(slot, player.location);
-    return tell(player, \`Saved spawn for slot \${slot}.\`);
+    return tell(player, `Saved spawn for slot ${slot}.`);
   }
   if (action === "spawn") {
     if (!slot) return tell(player, "Usage: /bv:spawn <1-5>");
     const c=getConfig(slot), spawn=getSavedSpawn(slot);
     if (!spawn) return tell(player, "No saved spawn for that slot.");
-    try { player.teleport(spawn, { dimension: targetDimension(slot) }); tell(player, \`Returned to slot \${slot} spawn.\`); }
-    catch(e) { tell(player, "Could not reach that spawn."); console.warn(\`[BV-Core] Spawn error: \${e}\`); }
+    try { player.teleport(spawn, { dimension: targetDimension(slot) }); tell(player, `Returned to slot ${slot} spawn.`); }
+    catch(e) { tell(player, "Could not reach that spawn."); console.warn(`[BV-Core] Spawn error: ${e}`); }
     return;
   }
   tell(player, "Unknown BV-Core command. Use /bv:help.");
@@ -163,7 +163,7 @@ function handle(player, action, args = []) {
 
 function register(registry, name, description, parameters, action) {
   registry.registerCommand({
-    name: \`bv:\${name}\`,
+    name: `bv:${name}`,
     description,
     permissionLevel: 0,
     cheatsRequired: false,
@@ -175,7 +175,7 @@ function register(registry, name, description, parameters, action) {
     }
     system.run(() => {
       try { handle(player, action, args); }
-      catch(e) { tell(player, "BV-Core command failed."); console.warn(\`[BV-Core] \${name}: \${e}\`); }
+      catch(e) { tell(player, "BV-Core command failed."); console.warn(`[BV-Core] ${name}: ${e}`); }
     });
     return { status: CustomCommandStatus.Success, message: "BV-Core command received." };
   });
