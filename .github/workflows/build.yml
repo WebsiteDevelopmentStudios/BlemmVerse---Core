@@ -43,7 +43,6 @@ jobs:
           PY
           node --check BV-Core_BP/scripts/main.js
           python -m json.tool BV-Core_BP/manifest.json > /dev/null
-                    PY
 
       - name: Package behavior pack
         run: |
