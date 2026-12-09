@@ -2,7 +2,8 @@ import {
   world,
   system,
   CustomCommandParamType,
-  CustomCommandStatus
+  CustomCommandStatus,
+  CommandPermissionLevel
 } from "@minecraft/server";
 
 const PREFIX = "§8[§bBV-Core§8] §r";
@@ -165,10 +166,10 @@ function register(registry, name, description, parameters, action) {
   registry.registerCommand({
     name: `bv:${name}`,
     description,
-    permissionLevel: 0,
+    permissionLevel: CommandPermissionLevel.Any,
     cheatsRequired: false,
     ...(parameters.length ? { mandatoryParameters: parameters } : {})
-  }, (origin, args) => {
+  }, (origin, ...args) => {
     const player=origin.sourceEntity;
     if (!player || player.typeId !== "minecraft:player") {
       return { status: CustomCommandStatus.Failure, message: "Run this command as a player." };
