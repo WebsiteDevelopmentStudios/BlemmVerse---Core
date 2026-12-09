@@ -11,7 +11,7 @@ const MAX_DIMENSIONS = 5;
 const CUSTOM_DIMENSION_IDS = Array.from({ length: MAX_DIMENSIONS }, (_, i) => `blemmverse:dimension_${i + 1}`);
 const TYPES = ["overworld", "nether", "end", "oneblock", "lifesteal"];
 const PROPERTY_PREFIX = "bvcore:";
-const BUILD_RADIUS = 48;
+const BUILD_RADIUS = 64;
 const BUILD_MIN_Y = -64;
 const BUILDING = new Set();
 
