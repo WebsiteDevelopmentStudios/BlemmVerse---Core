@@ -48,9 +48,9 @@ BV-Core is being developed first. BlemmVerse Profile, Lifesteal, and OneBlock wi
 
 Each of the five slots can be configured by an operator with:
 
-`/bv:create <slot> <type>`
+`/bv:create <slot> <dimension name>`
 
-Supported types: `overworld`, `nether`, `end`, `oneblock`, and `lifesteal`.
+Set the destination type separately with `/bv:type <slot> <type>`. Supported types: `overworld`, `nether`, `end`, `oneblock`, and `lifesteal`.
 
 - Overworld, Nether, and End route to the corresponding vanilla dimension in the current world.
 - OneBlock and Lifesteal are reserved integration presets. Their companion add-ons must expose and register their integration before BV-Core can travel to those modes; selecting a preset alone does not install or create those add-ons.
