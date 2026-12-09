@@ -54,7 +54,7 @@ jobs:
           mkdir -p release
           cp BV-Core.mcpack release/
           cd release
-          zip -r ../BV-Core.mcaddon .
+          zip -r BV-Core.mcaddon BV-Core.mcpack
 
       - name: Upload installable files
         uses: actions/upload-artifact@v4
