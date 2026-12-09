@@ -1,0 +1,35 @@
+name: Build BV-Core
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate JSON
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for path in Path("BV-Core_BP").rglob("*.json"):
+              json.loads(path.read_text(encoding="utf-8"))
+              print(f"Valid JSON: {path}")
+          PY
+      - name: Package add-on
+        run: |
+          cd BV-Core_BP
+          zip -r ../BV-Core.mcaddon .
+      - name: Upload add-on
+        uses: actions/upload-artifact@v4
+        with:
+          name: BV-Core-mcaddon
+          path: BV-Core.mcaddon
+          if-no-files-found: error
