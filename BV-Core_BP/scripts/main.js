@@ -11,12 +11,16 @@ const MAX_DIMENSIONS = 5;
 const CUSTOM_DIMENSION_IDS = Array.from({ length: MAX_DIMENSIONS }, (_, i) => `blemmverse:dimension_${i + 1}`);
 const TYPES = ["overworld", "nether", "end", "oneblock", "lifesteal"];
 const PROPERTY_PREFIX = "bvcore:";
-const BUILD_RADIUS = 64;
 const BUILD_MIN_Y = -64;
+const BUILD_MAX_Y = 319;
 const BUILDING = new Set();
+const GENERATED = new Set();
+const CHUNK_QUEUE = [];
+const QUEUED = new Set();
+let chunkWorkerRunning = false;
 
 function property(slot, key) { return `${PROPERTY_PREFIX}${slot}:${key}`; }
-function tell(player, message) { player.sendMessage(`${PREFIX}${message}`); }
+function tell(player, message) { try { player.sendMessage(`${PREFIX}${message}`); } catch {} }
 function isAdmin(player) { return player.hasTag("bv.admin"); }
 function getConfig(slot) {
   const name = world.getDynamicProperty(property(slot, "name"));
@@ -55,30 +59,90 @@ function terrainHeight(x, z, type) {
   if (type === "end") return Math.max(48, Math.min(88, Math.floor(66 + rolling * 0.65)));
   return Math.max(55, Math.min(100, Math.floor(68 + rolling)));
 }
-function blockFor(type) {
-  if (type === "nether") return { base: "minecraft:netherrack", top: "minecraft:netherrack", under: "minecraft:netherrack" };
-  if (type === "end") return { base: "minecraft:end_stone", top: "minecraft:end_stone", under: "minecraft:end_stone" };
-  return { base: "minecraft:stone", top: "minecraft:grass_block", under: "minecraft:dirt" };
+function blocksFor(type) {
+  if (type === "nether") return { stone: "minecraft:netherrack", surface: "minecraft:netherrack", soil: "minecraft:netherrack" };
+  if (type === "end") return { stone: "minecraft:end_stone", surface: "minecraft:end_stone", soil: "minecraft:end_stone" };
+  return { stone: "minecraft:stone", surface: "minecraft:grass_block", soil: "minecraft:dirt" };
 }
-function* buildTerrain(dimension, type, centerX, centerZ) {
-  const blocks = blockFor(type);
-  const radius = BUILD_RADIUS;
-  for (let x = centerX - radius; x <= centerX + radius; x++) {
-    for (let z = centerZ - radius; z <= centerZ + radius; z++) {
-      const h = terrainHeight(x - centerX, z - centerZ, type);
-      // A compact solid terrain shell with a bedrock floor, avoiding an enormous fill operation.
-      const floor = dimension.getBlock({ x, y: BUILD_MIN_Y, z });
-      if (floor) floor.setType("minecraft:bedrock");
-      for (let y = h - 4; y < h; y++) {
-        const block = dimension.getBlock({ x, y, z });
-        if (!block) continue;
-        if (y === h - 1) block.setType(blocks.top);
-        else if (y >= h - 3 && type === "overworld") block.setType(blocks.under);
-        else block.setType(blocks.base);
+function chunkKey(slot, cx, cz) { return `${slot}:${cx}:${cz}`; }
+function queueChunk(slot, cx, cz) {
+  const key = chunkKey(slot, cx, cz);
+  if (GENERATED.has(key) || QUEUED.has(key)) return;
+  QUEUED.add(key);
+  CHUNK_QUEUE.push({ slot, cx, cz, key });
+}
+function queueNearbyChunks(player, slot, radius = 1) {
+  const p = player.location;
+  const pcx = Math.floor(p.x / 16), pcz = Math.floor(p.z / 16);
+  // Center chunk first, then nearby chunks outward.
+  for (let ring = 0; ring <= radius; ring++) {
+    for (let dx = -ring; dx <= ring; dx++) {
+      for (let dz = -ring; dz <= ring; dz++) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== ring) continue;
+        queueChunk(slot, pcx + dx, pcz + dz);
       }
+    }
+  }
+}
+function* generateChunk(slot, cx, cz) {
+  const config = getConfig(slot);
+  const dimension = getDimension(slot);
+  const material = blocksFor(config.type);
+  const minX = cx * 16, minZ = cz * 16;
+  let completedColumns = 0;
+  for (let x = minX; x < minX + 16; x++) {
+    for (let z = minZ; z < minZ + 16; z++) {
+      const localX = x - Math.floor((minX + 8) / 16) * 16;
+      const localZ = z - Math.floor((minZ + 8) / 16) * 16;
+      const h = terrainHeight(localX, localZ, config.type);
+      // A deep solid foundation prevents holes beneath the generated surface.
+      for (let y = BUILD_MIN_Y; y < h; y++) {
+        let block;
+        try { block = dimension.getBlock({ x, y, z }); } catch { block = undefined; }
+        if (!block) continue; // The chunk may not be loaded yet; it will be queued again as the player approaches.
+        if (y === BUILD_MIN_Y) block.setType("minecraft:bedrock");
+        else if (y === h - 1) block.setType(material.surface);
+        else if (y >= h - 3) block.setType(material.soil);
+        else block.setType(material.stone);
+      }
+      completedColumns++;
       yield;
     }
   }
+  return completedColumns;
+}
+function startChunkWorker() {
+  if (chunkWorkerRunning) return;
+  chunkWorkerRunning = true;
+  system.runJob((function* () {
+    try {
+      while (CHUNK_QUEUE.length) {
+        const item = CHUNK_QUEUE.shift();
+        if (!item) continue;
+        try {
+          yield* generateChunk(item.slot, item.cx, item.cz);
+          GENERATED.add(item.key);
+          setConfig(item.slot, `chunk:${item.cx}:${item.cz}`, true);
+        } catch (e) {
+          console.warn(`[BV-Core] Chunk generation failed (${item.key}): ${e}`);
+        } finally {
+          QUEUED.delete(item.key);
+        }
+        yield;
+      }
+    } finally {
+      chunkWorkerRunning = false;
+      if (CHUNK_QUEUE.length) startChunkWorker();
+    }
+  })());
+}
+function findSurfaceY(dimension, x, z, type) {
+  const guess = terrainHeight(x, z, type);
+  for (let y = Math.min(BUILD_MAX_Y, guess + 12); y >= BUILD_MIN_Y; y--) {
+    const b = dimension.getBlock({ x: Math.floor(x), y, z: Math.floor(z) });
+    if (b && b.typeId !== "minecraft:air" && b.typeId !== "minecraft:water" && b.typeId !== "minecraft:lava") return y + 1;
+  }
+  return guess + 1;
 }
 function buildAndEnter(player, slot) {
   const config = getConfig(slot);
@@ -87,33 +151,63 @@ function buildAndEnter(player, slot) {
   if (BUILDING.has(slot)) return tell(player, "This dimension is already being generated. Please wait.");
   const dimension = getDimension(slot);
   const saved = getSavedSpawn(slot);
-  const centerX = saved ? Math.floor(saved.x) : 0;
-  const centerZ = saved ? Math.floor(saved.z) : 0;
-  const centerY = saved ? Math.floor(saved.y) : terrainHeight(0, 0, config.type) + 1;
+  const spawnX = saved ? saved.x : 8.5;
+  const spawnZ = saved ? saved.z : 8.5;
+  const initialChunkX = Math.floor(spawnX / 16);
+  const initialChunkZ = Math.floor(spawnZ / 16);
+  const key = chunkKey(slot, initialChunkX, initialChunkZ);
   BUILDING.add(slot);
-  tell(player, `Generating ${config.name} around its spawn (129 × 129 blocks). This can take a little while...`);
+  tell(player, `Loading ${config.name}: entering safely, then generating the spawn chunk first...`);
+  // Enter high above the spawn so the destination chunk becomes loaded before block placement.
+  try {
+    player.teleport({ x: spawnX, y: 180, z: spawnZ }, { dimension });
+  } catch (e) {
+    BUILDING.delete(slot);
+    tell(player, "Could not enter this custom dimension. Check the content log.");
+    console.warn(`[BV-Core] Initial teleport failed: ${e}`);
+    return;
+  }
   system.runJob((function* () {
     try {
-      // Build the world before teleporting so the player never drops through the void.
-      yield* buildTerrain(dimension, config.type, centerX, centerZ);
-      const landing = { x: centerX + 0.5, y: centerY, z: centerZ + 0.5 };
-      if (config.type === "oneblock") {
-        for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) {
-          const b = dimension.getBlock({ x: centerX + x, y: centerY - 1, z: centerZ + z });
-          if (b) b.setType("minecraft:stone");
-        }
+      // Wait for the player's destination chunk to become available to the Script API.
+      let centerBlock;
+      for (let retry = 0; retry < 100; retry++) {
+        try { centerBlock = dimension.getBlock({ x: Math.floor(spawnX), y: 100, z: Math.floor(spawnZ) }); } catch {}
+        if (centerBlock) break;
+        yield;
       }
+      if (!centerBlock) throw new Error("Spawn chunk did not load after teleport.");
+      queueChunk(slot, initialChunkX, initialChunkZ);
+      startChunkWorker();
+      // Wait for this chunk to finish before moving the player down onto its surface.
+      for (let retry = 0; retry < 1200 && !GENERATED.has(key); retry++) yield;
+      if (!GENERATED.has(key)) throw new Error("Spawn chunk generation timed out.");
+      const surfaceY = findSurfaceY(dimension, spawnX, spawnZ, config.type);
+      const landing = { x: spawnX, y: surfaceY, z: spawnZ };
       player.teleport(landing, { dimension });
       if (!saved) saveSpawn(slot, landing);
-      tell(player, `World generated! Welcome to ${config.name} (${config.type}).`);
+      tell(player, `Spawn chunk generated! ${config.name} is ready. Nearby chunks will build as you explore.`);
+      queueNearbyChunks(player, slot, 2);
+      startChunkWorker();
     } catch (e) {
-      tell(player, "World generation failed. Check the content log for details.");
-      console.warn(`[BV-Core] Generation error for slot ${slot}: ${e}`);
+      tell(player, "Chunk generation failed. You were kept above the void; try /bv:tp again.");
+      console.warn(`[BV-Core] Spawn generation error for slot ${slot}: ${e}`);
     } finally {
       BUILDING.delete(slot);
     }
   })());
 }
+system.runInterval(() => {
+  for (const player of world.getPlayers()) {
+    const match = CUSTOM_DIMENSION_IDS.indexOf(player.dimension.id);
+    if (match < 0) continue;
+    const slot = match + 1;
+    if (!getConfig(slot).created || !getConfig(slot).enabled) continue;
+    queueNearbyChunks(player, slot, 1);
+  }
+  startChunkWorker();
+}, 40);
+
 function handle(player, action, args = []) {
   if (action === "help") {
     tell(player, "Commands: /bv:create <type> <name>, /bv:list, /bv:info <slot>, /bv:tp <slot>, /bv:setspawn <slot>, /bv:spawn <slot>, /bv:return");
