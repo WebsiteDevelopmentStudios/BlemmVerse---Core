@@ -11,7 +11,7 @@ Current milestone: five custom dimension definitions, safer dimension management
 - Persistent dimension names, enabled/disabled state, and per-dimension spawn points are stored as world dynamic properties.
 - Dimension access and teleportation are managed in-game. BV-Core builds a stone-brick landing pad with glass rails before teleporting players into a void dimension.
 - Admin access is granted with the `bv.admin` player tag.
-- Stable Script API dependency (`@minecraft/server` 1.15.0); no beta APIs or experimental toggles are requested. Minimum Bedrock version: 1.26.50.
+- Stable Script API dependency (`@minecraft/server` 2.1.0); no beta APIs or experimental toggles are requested. Minimum Bedrock version: 1.26.50.
 
 ## Important Bedrock platform constraint
 
@@ -21,17 +21,17 @@ A behavior pack cannot register arbitrary new dimension types dynamically or cre
 
 Commands use the `!bv` chat prefix to avoid conflicting with native slash commands:
 
-- `!bv help`
-- `!bv list`
-- `!bv info <1-5>`
-- `!bv tp <1-5>`
-- `!bv return` - return to your saved Overworld location
-- `!bv spawn`
-- `!bv setspawn` (admin)
-- `!bv resetspawn <1-5>` (admin)
-- `!bv status` (alias for `!bv list`)
-- `!bv name <1-5> <name>` (admin)
-- `!bv enable <1-5>` / `!bv disable <1-5>` (admin)
+- 
+- 
+- 
+- 
+-  - return to your saved Overworld location
+- 
+-  (admin)
+-  (admin)
+-  (alias for )
+-  (admin)
+-  /  (admin)
 
 Give an administrator the tag with `/tag <player> add bv.admin`.
 
@@ -42,3 +42,17 @@ GitHub Actions packages the behavior pack as `BV-Core.mcaddon` on pushes to `mai
 ## Planned integration
 
 BV-Core is being developed first. BlemmVerse Profile, Lifesteal, and OneBlock will be separate packs/projects and can integrate with Core's dimension identifiers and configuration conventions.
+
+
+## Destination presets
+
+Each of the five slots can be configured by an operator with:
+
+`/bv:create <slot> <type>`
+
+Supported types: `overworld`, `nether`, `end`, `oneblock`, and `lifesteal`.
+
+- Overworld, Nether, and End route to the corresponding vanilla dimension in the current world.
+- OneBlock and Lifesteal are reserved integration presets. Their companion add-ons must expose and register their integration before BV-Core can travel to those modes; selecting a preset alone does not install or create those add-ons.
+
+BV-Core registers stable namespaced commands (for example `/bv:list`, `/bv:tp 1`, `/bv:help`). It no longer depends on the pre-release chat interception event.
