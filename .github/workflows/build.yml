@@ -30,10 +30,20 @@ jobs:
           for path in root.rglob("*.json"):
               data = json.loads(path.read_text(encoding="utf-8"))
               if path.parent.name == "dimensions":
-                  identifiers.append(data["minecraft:dimension"]["description"]["identifier"])
+                  dimension = data["minecraft:dimension"]
+                  identifier = dimension["description"]["identifier"]
+                  assert identifier.startswith("blemmverse:dimension_")
+                  assert "minecraft:generation" in dimension["components"]
+                  assert "minecraft:generator" not in dimension["components"]
+                  identifiers.append(identifier)
           assert len(set(identifiers)) == 5
-          print("Manifest, script, and all five dimension definitions validated.")
+          assert manifest["dependencies"][0]["module_name"] == "@minecraft/server"
+          assert manifest["dependencies"][0]["version"] == "1.15.0"
+          print("Manifest, script, stable API dependency, and all five dimension definitions validated.")
           PY
+          node --check BV-Core_BP/scripts/main.js
+          python -m json.tool BV-Core_BP/manifest.json > /dev/null
+                    PY
 
       - name: Package behavior pack
         run: |
