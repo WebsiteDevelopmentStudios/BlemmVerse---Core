@@ -2,22 +2,38 @@
   "format_version": 2,
   "header": {
     "name": "BV-Core",
-    "description": "BlemmVerse Core - manage up to five custom dimensions.",
+    "description": "BlemmVerse Core - manage up to five custom void dimensions with safe landing platforms.",
     "uuid": "a0f8b3d1-7c42-4e6f-9b15-2d8c4a6f1031",
-    "version": [0, 1, 0],
-    "min_engine_version": [1, 26, 0]
+    "version": [
+      0,
+      1,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      26,
+      50
+    ]
   },
   "modules": [
     {
       "type": "data",
       "uuid": "b1e9c4a2-8d53-4f70-a216-3e9d5b7a2042",
-      "version": [0, 1, 0]
+      "version": [
+        0,
+        1,
+        0
+      ]
     },
     {
       "type": "script",
       "language": "javascript",
       "uuid": "c2f0d5b3-9e64-4071-b327-4f0e6c8b3153",
-      "version": [0, 1, 0],
+      "version": [
+        0,
+        1,
+        0
+      ],
       "entry": "scripts/main.js"
     }
   ],
