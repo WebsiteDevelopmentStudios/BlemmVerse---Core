@@ -14,22 +14,44 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Validate JSON
+
+      - name: Validate JSON and pack layout
         run: |
           python - <<'PY'
           import json
           from pathlib import Path
-          for path in Path("BV-Core_BP").rglob("*.json"):
-              json.loads(path.read_text(encoding="utf-8"))
-              print(f"Valid JSON: {path}")
+          root = Path("BV-Core_BP")
+          manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+          assert manifest["header"]["name"] == "BV-Core"
+          assert (root / "scripts/main.js").is_file()
+          dimensions = sorted((root / "dimensions").glob("*.json"))
+          assert len(dimensions) == 5, f"Expected exactly 5 custom dimensions, found {len(dimensions)}"
+          identifiers = []
+          for path in root.rglob("*.json"):
+              data = json.loads(path.read_text(encoding="utf-8"))
+              if path.parent.name == "dimensions":
+                  identifiers.append(data["minecraft:dimension"]["description"]["identifier"])
+          assert len(set(identifiers)) == 5
+          print("Manifest, script, and all five dimension definitions validated.")
           PY
-      - name: Package add-on
+
+      - name: Package behavior pack
         run: |
           cd BV-Core_BP
+          zip -r ../BV-Core.mcpack .
+
+      - name: Package add-on
+        run: |
+          mkdir -p release
+          cp BV-Core.mcpack release/
+          cd release
           zip -r ../BV-Core.mcaddon .
-      - name: Upload add-on
+
+      - name: Upload installable files
         uses: actions/upload-artifact@v4
         with:
-          name: BV-Core-mcaddon
-          path: BV-Core.mcaddon
+          name: BV-Core-release
+          path: |
+            BV-Core.mcaddon
+            BV-Core_BP/../BV-Core.mcpack
           if-no-files-found: error
