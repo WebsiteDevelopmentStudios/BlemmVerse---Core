@@ -6,16 +6,16 @@
 
 Current milestone: five custom dimension definitions, safer dimension management commands, and automated `.mcpack` / `.mcaddon` packaging are in place. GitHub Actions validates JSON, the stable Script API dependency, dimension definitions, and JavaScript syntax.
 
-- Five predeclared custom dimensions: `blemmverse:dimension_1` through `blemmverse:dimension_5`.
+- Five predeclared custom void dimensions: `blemmverse:dimension_1` through `blemmverse:dimension_5`, using the current Bedrock 1.26.50 dimension JSON format.
 - Vanilla Overworld, Nether, and End are not managed and do not count toward the five-dimension limit.
 - Persistent dimension names, enabled/disabled state, and per-dimension spawn points are stored as world dynamic properties.
-- Dimension access and teleportation are managed in-game.
+- Dimension access and teleportation are managed in-game. BV-Core builds a stone-brick landing pad with glass rails before teleporting players into a void dimension.
 - Admin access is granted with the `bv.admin` player tag.
-- Stable Script API dependency; no beta APIs or experimental toggles are requested.
+- Stable Script API dependency (`@minecraft/server` 1.15.0); no beta APIs or experimental toggles are requested. Minimum Bedrock version: 1.26.50.
 
 ## Important Bedrock platform constraint
 
-A behavior pack cannot register arbitrary new dimension types dynamically or create independent world-save folders. The five custom dimension definitions are shipped in this pack. BV-Core can configure and manage those five slots at runtime. The dimensions must be included when the world is created/imported, and the host must support custom dimensions.
+A behavior pack cannot register arbitrary new dimension types dynamically or create independent world-save folders. The five custom dimension definitions are shipped in this pack. Current JSON-defined custom dimensions use void generation, so BV-Core creates safe landing platforms instead of claiming to generate Overworld terrain. BV-Core can configure and manage those five slots at runtime. The dimensions must be included when the world is created/imported, and the host must support custom dimensions.
 
 ## In-game commands
 
