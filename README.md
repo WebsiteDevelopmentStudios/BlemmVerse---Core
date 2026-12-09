@@ -4,7 +4,7 @@
 
 ## Current design
 
-Current milestone: initial BV-Core scaffold committed to `main`; the GitHub Actions package workflow validates JSON and builds the `.mcaddon` artifact.
+Current milestone: five custom dimension definitions, dimension management commands, and automated `.mcpack` / `.mcaddon` packaging are in place. GitHub Actions validates JSON, the stable Script API dependency, dimension definitions, and JavaScript syntax.
 
 - Five predeclared custom dimensions: `blemmverse:dimension_1` through `blemmverse:dimension_5`.
 - Vanilla Overworld, Nether, and End are not managed and do not count toward the five-dimension limit.
@@ -27,6 +27,8 @@ Commands use the `!bv` chat prefix to avoid conflicting with native slash comman
 - `!bv tp <1-5>`
 - `!bv spawn`
 - `!bv setspawn` (admin)
+- `!bv resetspawn <1-5>` (admin)
+- `!bv status` (alias for `!bv list`)
 - `!bv name <1-5> <name>` (admin)
 - `!bv enable <1-5>` / `!bv disable <1-5>` (admin)
 
