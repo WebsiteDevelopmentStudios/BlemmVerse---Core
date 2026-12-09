@@ -14,9 +14,12 @@ const PROPERTY_PREFIX = "bvcore:";
 const BUILD_MIN_Y = -64;
 const BUILD_MAX_Y = 319;
 const BUILDING = new Set();
-const GENERATED = new Set();
-const CHUNK_QUEUE = [];
+const GENERATED = new Set(); // Surface-ready chunks.
+const UNDERGROUND = new Set();
+const CHUNK_QUEUE = []; // Surface queue always has priority.
+const UNDERGROUND_QUEUE = [];
 const QUEUED = new Set();
+const UNDERGROUND_QUEUED = new Set();
 let chunkWorkerRunning = false;
 
 function property(slot, key) { return `${PROPERTY_PREFIX}${slot}:${key}`; }
@@ -146,17 +149,26 @@ function chunkKey(slot, cx, cz) { return `${slot}:${cx}:${cz}`; }
 function queueChunk(slot, cx, cz) {
   const key = chunkKey(slot, cx, cz);
   if (GENERATED.has(key) || QUEUED.has(key)) return;
-  if (world.getDynamicProperty(property(slot, `chunk:${cx}:${cz}`)) === true) {
+  if (world.getDynamicProperty(property(slot, `surface:${cx}:${cz}`)) === true) {
     GENERATED.add(key);
     return;
   }
   QUEUED.add(key);
   CHUNK_QUEUE.push({ slot, cx, cz, key });
 }
-function queueNearbyChunks(player, slot, radius = 1) {
+function queueUnderground(slot, cx, cz) {
+  const key = chunkKey(slot, cx, cz);
+  if (!GENERATED.has(key) || UNDERGROUND.has(key) || UNDERGROUND_QUEUED.has(key)) return;
+  if (world.getDynamicProperty(property(slot, `underground:${cx}:${cz}`)) === true) {
+    UNDERGROUND.add(key);
+    return;
+  }
+  UNDERGROUND_QUEUED.add(key);
+  UNDERGROUND_QUEUE.push({ slot, cx, cz, key });
+}
+function queueNearbyChunks(player, slot, radius = 2) {
   const p = player.location;
   const pcx = Math.floor(p.x / 16), pcz = Math.floor(p.z / 16);
-  // Center chunk first, then nearby chunks outward.
   for (let ring = 0; ring <= radius; ring++) {
     for (let dx = -ring; dx <= ring; dx++) {
       for (let dz = -ring; dz <= ring; dz++) {
@@ -166,54 +178,51 @@ function queueNearbyChunks(player, slot, radius = 1) {
     }
   }
 }
-function* generateChunk(slot, cx, cz) {
+function queuePlayerUnderground(player, slot) {
+  const cx = Math.floor(player.location.x / 16);
+  const cz = Math.floor(player.location.z / 16);
+  queueUnderground(slot, cx, cz);
+}
+function* generateSurfaceChunk(slot, cx, cz) {
   const config = getConfig(slot);
   const dimension = getDimension(slot);
   const minX = cx * 16, minZ = cz * 16;
   let probe;
   try { probe = dimension.getBlock({ x: minX + 8, y: 80, z: minZ + 8 }); } catch {}
   if (!probe) return false;
-  const treeCandidates = [];
+  const trees = [];
   for (let x = minX; x < minX + 16; x++) {
     for (let z = minZ; z < minZ + 16; z++) {
       const biome = biomeAt(x, z);
       const h = terrainHeight(x, z, config.type);
       const surface = surfaceBlocks(biome);
-      const ocean = config.type === "overworld" && h < 62;
+      const ocean = (config.type === "overworld" || config.type === "lifesteal") && h < 62;
       const topY = ocean ? 62 : h;
-      for (let y = BUILD_MIN_Y; y <= topY; y++) {
+      // Build only the visible surface and a shallow soil layer first.
+      for (let y = Math.max(BUILD_MIN_Y + 1, h - 3); y <= topY; y++) {
         const block = dimension.getBlock({ x, y, z });
         if (!block) return false;
-        if (y === BUILD_MIN_Y) { block.setType("minecraft:bedrock"); continue; }
-        if (y > h) {
-          if (ocean && y <= 62) block.setType("minecraft:water");
-          else block.setType("minecraft:air");
-          continue;
-        }
-        // Cave pockets are deterministic and connect naturally across chunk borders.
-        const cave = y < h - 5 && y > BUILD_MIN_Y + 4 &&
-          smoothNoise(x + y * 2, z - y, 17, 707) > 0.79 &&
-          smoothNoise(x - y, z + y * 3, 9, 709) > 0.64;
-        if (cave) { block.setType("minecraft:air"); continue; }
-        if (y === h) block.setType(surface.top);
-        else if (y >= h - 3) block.setType(surface.soil);
-        else {
-          const ore = config.type === "overworld" || config.type === "lifesteal" ? oreAt(x, y, z) : undefined;
-          block.setType(ore || (y <= 0 ? "minecraft:deepslate" : "minecraft:stone"));
-        }
+        if (y > h) block.setType(ocean ? "minecraft:water" : "minecraft:air");
+        else if (y === h) block.setType(surface.top);
+        else block.setType(surface.soil);
         yield;
       }
+      // Clear headroom so players do not spawn inside leftover blocks.
+      for (let y = topY + 1; y <= topY + 3; y++) {
+        const block = dimension.getBlock({ x, y, z });
+        if (block) block.setType("minecraft:air");
+      }
       if (!ocean && (config.type === "overworld" || config.type === "lifesteal")) {
+        const roll = hash2(x, z, 991);
         if (biome === "snow" && h < 110) {
           const snow = dimension.getBlock({ x, y: h + 1, z });
           if (snow) snow.setType("minecraft:snow_layer");
         }
-        const treeRoll = hash2(x, z, 991);
-        if (treeRoll > 0.91) treeCandidates.push({ x, y: h + 1, z, biome, seed: 991 });
-        if (biome === "plains" && treeRoll < 0.035) {
+        if (roll > 0.91) trees.push({ x, y: h + 1, z, biome, seed: 991 });
+        if (biome === "plains" && roll < 0.035) {
           const flower = dimension.getBlock({ x, y: h + 1, z });
-          if (flower) flower.setType(treeRoll < 0.012 ? "minecraft:poppy" : "minecraft:dandelion");
-        } else if (biome !== "desert" && treeRoll < 0.09) {
+          if (flower) flower.setType(roll < 0.012 ? "minecraft:poppy" : "minecraft:dandelion");
+        } else if (biome !== "desert" && roll < 0.09) {
           const grass = dimension.getBlock({ x, y: h + 1, z });
           if (grass) grass.setType("minecraft:short_grass");
         }
@@ -221,10 +230,36 @@ function* generateChunk(slot, cx, cz) {
       yield;
     }
   }
-  // Place trees after terrain so their trunks and canopies are not overwritten by later columns.
-  for (const tree of treeCandidates) {
+  for (const tree of trees) {
     placeTree(dimension, tree.x, tree.y, tree.z, tree.biome, tree.seed);
     yield;
+  }
+  return true;
+}
+function* generateUndergroundChunk(slot, cx, cz) {
+  const config = getConfig(slot);
+  const dimension = getDimension(slot);
+  const minX = cx * 16, minZ = cz * 16;
+  for (let x = minX; x < minX + 16; x++) {
+    for (let z = minZ; z < minZ + 16; z++) {
+      const h = terrainHeight(x, z, config.type);
+      for (let y = BUILD_MIN_Y; y < h - 3; y++) {
+        const block = dimension.getBlock({ x, y, z });
+        if (!block) return false;
+        if (y === BUILD_MIN_Y) block.setType("minecraft:bedrock");
+        else {
+          const cave = y < h - 5 && y > BUILD_MIN_Y + 4 &&
+            smoothNoise(x + y * 2, z - y, 17, 707) > 0.79 &&
+            smoothNoise(x - y, z + y * 3, 9, 709) > 0.64;
+          if (cave) block.setType("minecraft:air");
+          else {
+            const ore = config.type === "overworld" || config.type === "lifesteal" ? oreAt(x, y, z) : undefined;
+            block.setType(ore || (y <= 0 ? "minecraft:deepslate" : "minecraft:stone"));
+          }
+        }
+        yield;
+      }
+    }
   }
   return true;
 }
@@ -233,25 +268,44 @@ function startChunkWorker() {
   chunkWorkerRunning = true;
   system.runJob((function* () {
     try {
-      while (CHUNK_QUEUE.length) {
-        const item = CHUNK_QUEUE.shift();
-        if (!item) continue;
+      while (CHUNK_QUEUE.length || UNDERGROUND_QUEUE.length) {
+        // Finish all queued visible surfaces before spending time underground.
+        const surfaceTask = CHUNK_QUEUE.length ? CHUNK_QUEUE.shift() : undefined;
+        if (surfaceTask) {
+          try {
+            const done = yield* generateSurfaceChunk(surfaceTask.slot, surfaceTask.cx, surfaceTask.cz);
+            if (done) {
+              GENERATED.add(surfaceTask.key);
+              setConfig(surfaceTask.slot, `surface:${surfaceTask.cx}:${surfaceTask.cz}`, true);
+            } else {
+              // Not loaded: retry after the player approaches again.
+            }
+          } catch (e) {
+            console.warn(`[BV-Core] Surface generation failed (${surfaceTask.key}): ${e}`);
+          } finally {
+            QUEUED.delete(surfaceTask.key);
+          }
+          yield;
+          continue;
+        }
+        const undergroundTask = UNDERGROUND_QUEUE.shift();
+        if (!undergroundTask) continue;
         try {
-          const completed = yield* generateChunk(item.slot, item.cx, item.cz);
-          if (completed) {
-            GENERATED.add(item.key);
-            setConfig(item.slot, `chunk:${item.cx}:${item.cz}`, true);
+          const done = yield* generateUndergroundChunk(undergroundTask.slot, undergroundTask.cx, undergroundTask.cz);
+          if (done) {
+            UNDERGROUND.add(undergroundTask.key);
+            setConfig(undergroundTask.slot, `underground:${undergroundTask.cx}:${undergroundTask.cz}`, true);
           }
         } catch (e) {
-          console.warn(`[BV-Core] Chunk generation failed (${item.key}): ${e}`);
+          console.warn(`[BV-Core] Underground generation failed (${undergroundTask.key}): ${e}`);
         } finally {
-          QUEUED.delete(item.key);
+          UNDERGROUND_QUEUED.delete(undergroundTask.key);
         }
         yield;
       }
     } finally {
       chunkWorkerRunning = false;
-      if (CHUNK_QUEUE.length) startChunkWorker();
+      if (CHUNK_QUEUE.length || UNDERGROUND_QUEUE.length) startChunkWorker();
     }
   })());
 }
@@ -298,15 +352,16 @@ function buildAndEnter(player, slot) {
       if (!centerBlock) throw new Error("Spawn chunk did not load after teleport.");
       queueChunk(slot, initialChunkX, initialChunkZ);
       startChunkWorker();
-      // Wait for this chunk to finish before moving the player down onto its surface.
+      // Wait only for the visible surface; underground generation is deferred.
       for (let retry = 0; retry < 1200 && !GENERATED.has(key); retry++) yield;
       if (!GENERATED.has(key)) throw new Error("Spawn chunk generation timed out.");
       const surfaceY = findSurfaceY(dimension, spawnX, spawnZ, config.type);
       const landing = { x: spawnX, y: surfaceY, z: spawnZ };
       player.teleport(landing, { dimension });
       if (!saved) saveSpawn(slot, landing);
-      tell(player, `Spawn chunk generated! ${config.name} is ready. Nearby chunks will build as you explore.`);
-      queueNearbyChunks(player, slot, 2);
+      tell(player, `Spawn surface generated! ${config.name} is ready. Nearby surfaces load first; underground generates as you explore.`);
+      queueNearbyChunks(player, slot, 3);
+      queuePlayerUnderground(player, slot);
       startChunkWorker();
     } catch (e) {
       tell(player, "Chunk generation failed. You were kept above the void; try /bv:tp again.");
@@ -321,12 +376,14 @@ system.runInterval(() => {
     const match = CUSTOM_DIMENSION_IDS.indexOf(player.dimension.id);
     if (match < 0) continue;
     const slot = match + 1;
-    if (!getConfig(slot).created || !getConfig(slot).enabled) continue;
-    // Queue a small ring around the player; unloaded chunks are skipped and retried on the next scan.
+    const config = getConfig(slot);
+    if (!config.created || !config.enabled) continue;
+    // Visible surface is prioritized in a small radius; underground follows only the player's visited chunk.
     queueNearbyChunks(player, slot, 2);
+    queuePlayerUnderground(player, slot);
   }
   startChunkWorker();
-}, 40);
+}, 20);
 
 function handle(player, action, args = []) {
   if (action === "help") {
