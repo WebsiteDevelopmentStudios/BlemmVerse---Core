@@ -4,7 +4,7 @@
 
 ## Current design
 
-Current milestone: five custom dimension definitions, dimension management commands, and automated `.mcpack` / `.mcaddon` packaging are in place. GitHub Actions validates JSON, the stable Script API dependency, dimension definitions, and JavaScript syntax.
+Current milestone: five custom dimension definitions, safer dimension management commands, and automated `.mcpack` / `.mcaddon` packaging are in place. GitHub Actions validates JSON, the stable Script API dependency, dimension definitions, and JavaScript syntax.
 
 - Five predeclared custom dimensions: `blemmverse:dimension_1` through `blemmverse:dimension_5`.
 - Vanilla Overworld, Nether, and End are not managed and do not count toward the five-dimension limit.
