@@ -93,8 +93,8 @@ function ensureLandingPlatform(dimension, location) {
 
 function handle(player, action, args = []) {
   if (action === "help") {
-    tell(player, "Commands: /bv:list, /bv:info <slot>, /bv:tp <slot>, /bv:create <slot> <type>, /bv:setspawn <slot>, /bv:spawn <slot>, /bv:return");
-    tell(player, "Types: overworld, nether, end, oneblock, lifesteal. Admin tag: bv.admin");
+    tell(player, "Commands: /bv:list, /bv:info <slot>, /bv:tp <slot>, /bv:create <slot> <dimension name>, /bv:setspawn <slot>, /bv:spawn <slot>, /bv:return");
+    tell(player, "Set type with /bv:type <slot> <type>. Types: overworld, nether, end, oneblock, lifesteal. Admin tag: bv.admin");
     return;
   }
   if (action === "list" || action === "status") {
@@ -116,11 +116,21 @@ function handle(player, action, args = []) {
   const slot=parseSlot(args[0]);
   if (action === "create") {
     if (!isAdmin(player)) return tell(player, "Admin permission required (tag bv.admin).");
-    const type=String(args[1] || "").toLowerCase();
-    if (!slot || !TYPES.includes(type)) return tell(player, "Usage: /bv:create <1-5> <overworld|nether|end|oneblock|lifesteal>");
-    setConfig(slot, "type", type);
+    const name = String(args[1] || "").trim();
+    if (!slot || !name) return tell(player, "Usage: /bv:create <1-5> <dimension name>");
+    if (name.length > 32) return tell(player, "Dimension names must be 32 characters or fewer.");
+    setConfig(slot, "name", name);
     setConfig(slot, "enabled", true);
-    return tell(player, `Slot ${slot} configured as ${type}. This selects a destination preset; it does not create a separate vanilla world save.`);
+    const existingType = world.getDynamicProperty(property(slot, "type"));
+    if (!TYPES.includes(existingType)) setConfig(slot, "type", "overworld");
+    return tell(player, 'Created slot ' + slot + ' named "' + name + '". Default type: overworld. Use /bv:type to change it.');
+  }
+  if (action === "type") {
+    if (!isAdmin(player)) return tell(player, "Admin permission required (tag bv.admin).");
+    const type = String(args[1] || "").toLowerCase();
+    if (!slot || !TYPES.includes(type)) return tell(player, "Usage: /bv:type <1-5> <overworld|nether|end|oneblock|lifesteal>");
+    setConfig(slot, "type", type);
+    return tell(player, "Slot " + slot + " destination type set to " + type + ".");
   }
   if (action === "info") {
     if (!slot) return tell(player, "Usage: /bv:info <1-5>");
@@ -189,10 +199,14 @@ system.beforeEvents.startup.subscribe((event) => {
   register(registry,"list","List all five dimension slots",[],"list");
   register(registry,"info","Show a dimension slot",[{type:CustomCommandParamType.Integer,name:"slot"}],"info");
   register(registry,"tp","Travel to a dimension slot",[{type:CustomCommandParamType.Integer,name:"slot"}],"tp");
-  register(registry,"create","Configure a slot's destination type",[
+  register(registry,"create","Create and name a dimension slot",[
+    {type:CustomCommandParamType.Integer,name:"slot"},
+    {type:CustomCommandParamType.String,name:"dimension_name"}
+  ],"create");
+  register(registry,"type","Choose a dimension destination type",[
     {type:CustomCommandParamType.Integer,name:"slot"},
     {type:CustomCommandParamType.Enum,name:"bv:dimension_type"}
-  ],"create");
+  ],"type");
   register(registry,"setspawn","Save this location as a slot spawn",[{type:CustomCommandParamType.Integer,name:"slot"}],"setspawn");
   register(registry,"spawn","Travel to a slot's saved spawn",[{type:CustomCommandParamType.Integer,name:"slot"}],"spawn");
   register(registry,"return","Return to saved Overworld location",[],"return");
