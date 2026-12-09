@@ -54,10 +54,13 @@ function saveSpawn(slot, p) {
   setConfig(slot, "spawn", JSON.stringify({ x: Math.floor(p.x) + 0.5, y: Math.floor(p.y), z: Math.floor(p.z) + 0.5 }));
 }
 function terrainHeight(x, z, type) {
-  const rolling = Math.sin(x * 0.105) * 4 + Math.cos(z * 0.09) * 3 + Math.sin((x + z) * 0.045) * 5;
-  if (type === "nether") return Math.max(42, Math.min(95, Math.floor(68 + rolling)));
-  if (type === "end") return Math.max(48, Math.min(88, Math.floor(66 + rolling * 0.65)));
-  return Math.max(55, Math.min(100, Math.floor(68 + rolling)));
+  // Use absolute world coordinates so neighboring chunks share identical terrain edges.
+  const broad = Math.sin(x * 0.018) * 13 + Math.cos(z * 0.021) * 11;
+  const detail = Math.sin((x + z) * 0.065) * 3 + Math.cos((x - z) * 0.052) * 2;
+  const rolling = broad + detail;
+  if (type === "nether") return Math.max(42, Math.min(95, Math.floor(68 + rolling * 0.55)));
+  if (type === "end") return Math.max(48, Math.min(88, Math.floor(66 + rolling * 0.35)));
+  return Math.max(55, Math.min(100, Math.floor(68 + rolling * 0.55)));
 }
 function blocksFor(type) {
   if (type === "nether") return { stone: "minecraft:netherrack", surface: "minecraft:netherrack", soil: "minecraft:netherrack" };
@@ -93,27 +96,26 @@ function* generateChunk(slot, cx, cz) {
   const dimension = getDimension(slot);
   const material = blocksFor(config.type);
   const minX = cx * 16, minZ = cz * 16;
-  let completedColumns = 0;
+  // Probe the chunk before doing any work. Unloaded chunks are retried when the player approaches.
+  let probe;
+  try { probe = dimension.getBlock({ x: minX + 8, y: 80, z: minZ + 8 }); } catch {}
+  if (!probe) return false;
   for (let x = minX; x < minX + 16; x++) {
     for (let z = minZ; z < minZ + 16; z++) {
-      const localX = x - Math.floor((minX + 8) / 16) * 16;
-      const localZ = z - Math.floor((minZ + 8) / 16) * 16;
-      const h = terrainHeight(localX, localZ, config.type);
-      // A deep solid foundation prevents holes beneath the generated surface.
-      for (let y = BUILD_MIN_Y; y < h; y++) {
+      const h = terrainHeight(x, z, config.type);
+      // Only place the five terrain layers needed for a solid surface; avoid a 300-block-deep wall.
+      for (let y = h - 5; y < h; y++) {
         let block;
-        try { block = dimension.getBlock({ x, y, z }); } catch { block = undefined; }
-        if (!block) throw new Error(`Chunk ${cx},${cz} is not fully loaded yet; it will retry when the player gets closer.`);
-        if (y === BUILD_MIN_Y) block.setType("minecraft:bedrock");
-        else if (y === h - 1) block.setType(material.surface);
+        try { block = dimension.getBlock({ x, y, z }); } catch {}
+        if (!block) return false;
+        if (y === h - 1) block.setType(material.surface);
         else if (y >= h - 3) block.setType(material.soil);
         else block.setType(material.stone);
       }
-      completedColumns++;
       yield;
     }
   }
-  return completedColumns;
+  return true;
 }
 function startChunkWorker() {
   if (chunkWorkerRunning) return;
@@ -124,9 +126,11 @@ function startChunkWorker() {
         const item = CHUNK_QUEUE.shift();
         if (!item) continue;
         try {
-          yield* generateChunk(item.slot, item.cx, item.cz);
-          GENERATED.add(item.key);
-          setConfig(item.slot, `chunk:${item.cx}:${item.cz}`, true);
+          const completed = yield* generateChunk(item.slot, item.cx, item.cz);
+          if (completed) {
+            GENERATED.add(item.key);
+            setConfig(item.slot, `chunk:${item.cx}:${item.cz}`, true);
+          }
         } catch (e) {
           console.warn(`[BV-Core] Chunk generation failed (${item.key}): ${e}`);
         } finally {
@@ -207,7 +211,8 @@ system.runInterval(() => {
     if (match < 0) continue;
     const slot = match + 1;
     if (!getConfig(slot).created || !getConfig(slot).enabled) continue;
-    queueNearbyChunks(player, slot, 1);
+    // Queue a small ring around the player; unloaded chunks are skipped and retried on the next scan.
+    queueNearbyChunks(player, slot, 2);
   }
   startChunkWorker();
 }, 40);
