@@ -103,10 +103,13 @@ function surfaceBlocks(biome) {
 }
 function placeTree(dimension, x, y, z, biome, seed) {
   const roll = hash2(x, z, seed);
-  if (biome === "plains" && roll > 0.018) return;
+  if (biome === "plains" && roll < 0.985) return;
   if (biome === "desert" || biome === "mountains") return;
-  if (biome === "savanna" && roll > 0.045) return;
-  if ((biome === "forest" || biome === "birch" || biome === "jungle" || biome === "snow") && roll > 0.16) return;
+  if (biome === "savanna" && roll < 0.955) return;
+  if (biome === "forest" && roll < 0.82) return;
+  if (biome === "birch" && roll < 0.84) return;
+  if (biome === "jungle" && roll < 0.78) return;
+  if (biome === "snow" && roll < 0.86) return;
   const jungle = biome === "jungle";
   const height = jungle ? 7 + Math.floor(roll * 4) : biome === "snow" ? 5 : 4 + Math.floor(roll * 3);
   const trunk = biome === "birch" ? "minecraft:birch_log" : biome === "jungle" ? "minecraft:jungle_log" : biome === "savanna" ? "minecraft:acacia_log" : biome === "snow" ? "minecraft:spruce_log" : "minecraft:oak_log";
@@ -128,14 +131,15 @@ function placeTree(dimension, x, y, z, biome, seed) {
 }
 function oreAt(x, y, z) {
   const roll = hash2(x * 17 + y * 3, z * 19 - y * 5, 313);
-  if (y < -48 && roll > 0.997) return "minecraft:diamond_ore";
-  if (y < 16 && roll > 0.994) return "minecraft:diamond_ore";
-  if (y < 32 && roll > 0.991) return "minecraft:gold_ore";
-  if (y < 64 && roll > 0.986) return "minecraft:iron_ore";
-  if (y < 96 && roll > 0.984) return "minecraft:coal_ore";
-  if (y < 40 && roll > 0.978) return "minecraft:redstone_ore";
-  if (y < 32 && roll > 0.976) return "minecraft:lapis_ore";
-  if (y < 24 && roll > 0.972) return "minecraft:copper_ore";
+  const deep = y <= 0;
+  if (y < -48 && roll > 0.994) return deep ? "minecraft:deepslate_diamond_ore" : "minecraft:diamond_ore";
+  if (y < 16 && roll > 0.991) return deep ? "minecraft:deepslate_diamond_ore" : "minecraft:diamond_ore";
+  if (y < 32 && roll > 0.988) return deep ? "minecraft:deepslate_gold_ore" : "minecraft:gold_ore";
+  if (y < 64 && roll > 0.982) return deep ? "minecraft:deepslate_iron_ore" : "minecraft:iron_ore";
+  if (y < 96 && roll > 0.980) return "minecraft:coal_ore";
+  if (y < 40 && roll > 0.974) return deep ? "minecraft:deepslate_redstone_ore" : "minecraft:redstone_ore";
+  if (y < 32 && roll > 0.972) return deep ? "minecraft:deepslate_lapis_ore" : "minecraft:lapis_ore";
+  if (y < 24 && roll > 0.968) return deep ? "minecraft:deepslate_copper_ore" : "minecraft:copper_ore";
   return undefined;
 }
 function chunkKey(slot, cx, cz) { return `${slot}:${cx}:${cz}`; }
@@ -191,8 +195,7 @@ function* generateChunk(slot, cx, cz) {
           smoothNoise(x + y * 2, z - y, 17, 707) > 0.79 &&
           smoothNoise(x - y, z + y * 3, 9, 709) > 0.64;
         if (cave) { block.setType("minecraft:air"); continue; }
-        if (y <= 0) block.setType(y === 0 ? "minecraft:deepslate" : "minecraft:deepslate");
-        else if (y === h) block.setType(surface.top);
+        if (y === h) block.setType(surface.top);
         else if (y >= h - 3) block.setType(surface.soil);
         else {
           const ore = config.type === "overworld" || config.type === "lifesteal" ? oreAt(x, y, z) : undefined;
