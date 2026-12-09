@@ -26,7 +26,11 @@ function isAdmin(player) {
 
 function getDimension(slot) {
   if (!Number.isInteger(slot) || slot < 1 || slot > MAX_DIMENSIONS) return undefined;
-  return world.getDimension(DIMENSION_IDS[slot - 1]);
+  try {
+    return world.getDimension(DIMENSION_IDS[slot - 1]);
+  } catch {
+    return undefined;
+  }
 }
 
 function getConfig(slot) {
