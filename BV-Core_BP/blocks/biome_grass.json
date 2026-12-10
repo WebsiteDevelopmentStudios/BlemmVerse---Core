@@ -15,13 +15,11 @@
       "minecraft:material_instances": {
         "*": {
           "texture": "bv_grass_side",
-          "render_method": "opaque",
-          "tint_method": "grass"
+          "render_method": "opaque"
         },
         "up": {
           "texture": "bv_grass_top",
-          "render_method": "opaque",
-          "tint_method": "grass"
+          "render_method": "opaque"
         }
       }
     }
