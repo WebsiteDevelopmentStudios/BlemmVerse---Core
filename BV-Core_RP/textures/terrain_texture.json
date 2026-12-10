@@ -4,14 +4,14 @@
   "padding": 8,
   "num_mip_levels": 4,
   "texture_data": {
-    "bv_grass": {
-      "textures": "textures/blocks/grass_top"
-    },
     "bv_grass_top": {
       "textures": "textures/blocks/grass_top"
     },
     "bv_grass_side": {
       "textures": "textures/blocks/grass_side"
+    },
+    "bv_grass": {
+      "textures": "textures/blocks/grass_top"
     }
   }
 }

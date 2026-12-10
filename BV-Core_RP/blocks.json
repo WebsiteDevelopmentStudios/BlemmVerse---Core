@@ -7,8 +7,8 @@
   "blemmverse:biome_grass": {
     "sound": "grass",
     "textures": {
-      "up": "grass_top",
-      "side": "grass_side"
+      "up": "bv_grass_top",
+      "side": "bv_grass_side"
     }
   }
 }
