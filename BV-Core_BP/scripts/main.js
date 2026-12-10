@@ -8,6 +8,14 @@ import {
 } from "@minecraft/server";
 
 const PREFIX = "§8[§bBV-Core§8] §r";
+const BV_LOG_LIMIT = 40;
+const BV_LOGS = [];
+function bvLog(message) {
+ const line = String(message);
+ BV_LOGS.push(line);
+ if (BV_LOGS.length > BV_LOG_LIMIT) BV_LOGS.shift();
+ console.warn(line);
+}
 const MAX_DIMENSIONS = 5;
 const CUSTOM_DIMENSION_IDS = Array.from({ length: MAX_DIMENSIONS }, (_, i) => `blemmverse:dimension_${i + 1}`);
 const TYPES = ["overworld", "nether", "end", "oneblock", "lifesteal"];
@@ -180,20 +188,20 @@ function placeTree(dimension, x, y, z, biome, seed) {
     // /summon blemmverse:treegen_oak ~ ~ ~
     dimension.spawnEntity(TREEGEN_IDS[family], {x:x+0.5,y,z:z+0.5});
   } catch (error) {
-    console.warn(`[BV-Core] Could not spawn ${TREEGEN_IDS[family]}: ${error}`);
+    bvLog(`[BV-Core] Could not spawn ${TREEGEN_IDS[family]}: ${error}`);
   }
 }
 
 const TREE_FEATURES = {
-  oak: "minecraft:oak_tree",
-  birch: "minecraft:birch_tree",
-  spruce: "minecraft:spruce_tree",
-  jungle: "minecraft:jungle_tree",
-  acacia: "minecraft:acacia_tree",
-  dark_oak: "minecraft:dark_oak_tree",
-  mangrove: "minecraft:mangrove_tree",
-  cherry: "minecraft:cherry_tree",
-  pale_oak: "minecraft:pale_oak_tree"
+  oak: "minecraft:oak_tree_feature",
+  birch: "minecraft:birch_tree_feature",
+  spruce: "minecraft:spruce_tree_feature",
+  jungle: "minecraft:jungle_tree_feature",
+  acacia: "minecraft:acacia_tree_feature",
+  dark_oak: "minecraft:dark_oak_tree_feature",
+  mangrove: "minecraft:mangrove_tree_feature",
+  cherry: "minecraft:cherry_tree_feature",
+  pale_oak: "minecraft:pale_oak_tree_feature"
 };
 
 function growTreeFromGenerator(entity) {
@@ -216,10 +224,10 @@ function growTreeFromGenerator(entity) {
     // Use Bedrock's built-in vanilla worldgen feature. This creates the real
     // species-specific tree (including native trunk/canopy variation), not a
     // hand-built approximation made from script-placed logs and leaves.
-    const placed = dimension.placeFeature(feature, location);
-    if (!placed) console.warn(`[BV-Core] Vanilla tree feature did not place: ${feature} at ${location.x},${location.y},${location.z}`);
+    const placed = dimension.placeFeature(feature, location, false);
+    if (!placed) bvLog(`[BV-Core] Vanilla tree feature did not place: ${feature} at ${location.x},${location.y},${location.z}`);
   } catch (error) {
-    console.warn(`[BV-Core] Vanilla tree feature failed (${feature || species}): ${error}`);
+    bvLog(`[BV-Core] Vanilla tree feature failed (${feature || species}): ${error}`);
   } finally {
     try { entity.remove(); } catch {}
   }
@@ -559,9 +567,9 @@ function startFrontierWorker() {
         const task = FRONTIER_QUEUE.shift();
         try {
           const done = yield* generateMiningFrontier(task);
-          if (!done) console.warn(`[BV-Core] Mining frontier could not access loaded blocks at ${task.x},${task.y},${task.z}; it will retry on the next break.`);
+          if (!done) bvLog(`[BV-Core] Mining frontier could not access loaded blocks at ${task.x},${task.y},${task.z}; it will retry on the next break.`);
         } catch (error) {
-          console.warn(`[BV-Core] Mining frontier generation failed: ${error}`);
+          bvLog(`[BV-Core] Mining frontier generation failed: ${error}`);
         } finally {
           FRONTIER_PENDING.delete(task.key);
         }
@@ -580,7 +588,7 @@ world.afterEvents.playerBreakBlock.subscribe((event) => {
     if (!player || !CUSTOM_DIMENSION_IDS.includes(player.dimension.id)) return;
     queueMiningFrontier(player, event.block);
   } catch (error) {
-    console.warn(`[BV-Core] Could not queue mining frontier: ${error}`);
+    bvLog(`[BV-Core] Could not queue mining frontier: ${error}`);
   }
 });
 
@@ -603,10 +611,10 @@ function startChunkWorker() {
               GENERATED.add(surfaceTask.key);
               setConfig(surfaceTask.slot, `surface:${surfaceTask.cx}:${surfaceTask.cz}`, true);
             } else {
-              console.warn(`[BV-Core] Surface chunk not loaded yet; it will be retried: ${surfaceTask.key}`);
+              bvLog(`[BV-Core] Surface chunk not loaded yet; it will be retried: ${surfaceTask.key}`);
             }
           } catch (e) {
-            console.warn(`[BV-Core] Surface generation failed (${surfaceTask.key}): ${e}`);
+            bvLog(`[BV-Core] Surface generation failed (${surfaceTask.key}): ${e}`);
           } finally {
             QUEUED.delete(surfaceTask.key);
           }
@@ -622,7 +630,7 @@ function startChunkWorker() {
             setConfig(undergroundTask.slot, `underground:${undergroundTask.cx}:${undergroundTask.cz}`, true);
           }
         } catch (e) {
-          console.warn(`[BV-Core] Underground generation failed (${undergroundTask.key}): ${e}`);
+          bvLog(`[BV-Core] Underground generation failed (${undergroundTask.key}): ${e}`);
         } finally {
           UNDERGROUND_QUEUED.delete(undergroundTask.key);
         }
@@ -760,7 +768,7 @@ function buildAndEnter(player, slot) {
       startChunkWorker();
     } catch (e) {
       tell(player, `World preparation failed: ${e}. The admin player was used as the chunk loader; check the Content Log for the generation error.`);
-      console.warn(`[BV-Core] Admin-assisted world generation failed for slot ${slot}: ${e}`);
+      bvLog(`[BV-Core] Admin-assisted world generation failed for slot ${slot}: ${e}`);
     } finally {
       BUILDING.delete(slot);
     }
@@ -790,8 +798,15 @@ system.runInterval(() => {
 
 function handle(player, action, args = []) {
   if (action === "help") {
-    tell(player, "Commands: /bv:create <type> <name>, /bv:list, /bv:info <slot>, /bv:tp <slot>, /bv:setspawn <slot>, /bv:spawn <slot>, /bv:return");
+    tell(player, "Commands: /bv:create <type> <name>, /bv:list, /bv:info <slot>, /bv:tp <slot>, /bv:setspawn <slot>, /bv:spawn <slot>, /bv:logs, /bv:return");
     tell(player, "Types: overworld, nether, end, lifesteal, oneblock. Admin tag: bv.admin. Five custom slots maximum.");
+    return;
+  }
+  if (action === "logs") {
+    if (!BV_LOGS.length) return tell(player, "No BV-Core diagnostic logs have been captured yet.");
+    tell(player, "Recent BV-Core diagnostics:");
+    for (const line of BV_LOGS) tell(player, line.slice(0, 240));
+    tell(player, "End of BV-Core logs. This does not include Minecraft engine Content Log messages.");
     return;
   }
   if (action === "list") {
@@ -875,7 +890,7 @@ function register(registry, name, description, parameters, action) {
     if (!player || player.typeId !== "minecraft:player") return { status: CustomCommandStatus.Failure, message: "Run this command as a player." };
     system.run(() => {
       try { handle(player, action, args); }
-      catch (e) { tell(player, "BV-Core command failed."); console.warn(`[BV-Core] ${name}: ${e}`); }
+      catch (e) { tell(player, "BV-Core command failed."); bvLog(`[BV-Core] ${name}: ${e}`); }
     });
     return { status: CustomCommandStatus.Success, message: "BV-Core command received." };
   });
@@ -885,6 +900,7 @@ system.beforeEvents.startup.subscribe((event) => {
   registry.registerEnum("bv:dimension_type", TYPES);
   register(registry, "help", "Show BV-Core help", [], "help");
   register(registry, "list", "List all five dimension slots", [], "list");
+  register(registry, "logs", "Print recent BV-Core diagnostics in chat", [], "logs");
   register(registry, "info", "Show a dimension slot", [{ type: CustomCommandParamType.Integer, name: "slot" }], "info");
   register(registry, "tp", "Generate and travel to a dimension slot", [{ type: CustomCommandParamType.Integer, name: "slot" }], "tp");
   register(registry, "seed", "Set the seed for an ungenerated dimension", [
@@ -898,5 +914,5 @@ system.beforeEvents.startup.subscribe((event) => {
   register(registry, "setspawn", "Save this slot's spawn", [{ type: CustomCommandParamType.Integer, name: "slot" }], "setspawn");
   register(registry, "spawn", "Generate and travel to a slot spawn", [{ type: CustomCommandParamType.Integer, name: "slot" }], "spawn");
   register(registry, "return", "Return to the Overworld", [], "return");
-  console.warn("[BV-Core] Terrain generator and commands registered.");
+  bvLog("[BV-Core] Terrain generator and commands registered.");
 });
