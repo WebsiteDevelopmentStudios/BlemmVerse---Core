@@ -181,8 +181,22 @@ function placeTree(dimension, x, y, z, biome, seed) {
   if (hash2(Math.floor(x / 12), Math.floor(z / 12), seed + 500) > density) return;
   const ground = dimension.getBlock({x,y:y-1,z});
   const base = dimension.getBlock({x,y,z});
-  if (!ground || !base || base.typeId !== "minecraft:air") return;
-  if (!["blemmverse:biome_grass","minecraft:dirt","minecraft:podzol","minecraft:mud"].includes(ground.typeId)) return;
+  if (!ground || !base) return;
+  const groundId = ground.typeId;
+  const validSoil = groundId === "blemmverse:biome_grass" ||
+    groundId.startsWith("blemmverse:grass_") ||
+    ["minecraft:grass_block","minecraft:dirt","minecraft:coarse_dirt","minecraft:podzol",
+     "minecraft:rooted_dirt","minecraft:mud","minecraft:moss_block"].includes(groundId);
+  if (!validSoil) return;
+  // Tree features require an air block above the soil. Remove only replaceable
+  // surface plants/snow so candidates are not silently discarded.
+  const replaceable = ["minecraft:short_grass","minecraft:tall_grass","minecraft:fern",
+    "minecraft:large_fern","minecraft:deadbush","minecraft:dandelion","minecraft:poppy",
+    "minecraft:blue_orchid","minecraft:allium","minecraft:azure_bluet","minecraft:oxeye_daisy",
+    "minecraft:cornflower","minecraft:lily_of_the_valley","minecraft:sunflower",
+    "minecraft:rose_bush","minecraft:peony","minecraft:snow_layer"].includes(base.typeId);
+  if (base.typeId !== "minecraft:air" && !replaceable) return;
+  if (replaceable) base.setType("minecraft:air");
   // Generate directly instead of depending on a helper entity spawning during
   // chunk generation. The summonable treegen entities remain available for testing.
   system.run(() => growTreeFromGenerator({
@@ -216,16 +230,23 @@ function growTreeFromGenerator(entity) {
   try {
     if (!feature) return;
     const ground = dimension.getBlock({ x: location.x, y: location.y - 1, z: location.z });
-    if (!ground || ![
-      "blemmverse:biome_grass", "minecraft:dirt", "minecraft:coarse_dirt",
+    if (!ground) return;
+    const originalGroundType = ground.typeId;
+    const isCustomGrass = originalGroundType === "blemmverse:biome_grass" ||
+      originalGroundType.startsWith("blemmverse:grass_");
+    const validSoil = isCustomGrass || [
+      "minecraft:grass_block", "minecraft:dirt", "minecraft:coarse_dirt",
       "minecraft:podzol", "minecraft:rooted_dirt", "minecraft:mud",
       "minecraft:moss_block"
-    ].includes(ground.typeId)) return;
+    ].includes(originalGroundType);
+    if (!validSoil) {
+      bvLog(`[BV-Core] Tree ${species} skipped: unsupported soil ${originalGroundType} at ${location.x},${location.y-1},${location.z}`);
+      return;
+    }
 
     // Vanilla tree features validate against vanilla soil. Temporarily swap BV
     // grass to vanilla grass for placement, then restore it if no tree replaces it.
-    const originalGroundType = ground.typeId;
-    const wasCustomGrass = originalGroundType.startsWith("blemmverse:grass_") || originalGroundType === "blemmverse:biome_grass";
+    const wasCustomGrass = isCustomGrass;
     if (wasCustomGrass) ground.setType("minecraft:grass_block");
     let placed = false;
     try {
