@@ -152,6 +152,13 @@ world.afterEvents.playerPlaceBlock.subscribe(({block,player})=>{
     player.sendMessage(PREFIX+"Ender Chest linked to your BlemmVerse storage.");
   }catch(e){console.warn("[BVP] Ender Chest replacement failed: "+e)}
 });
+world.beforeEvents.playerInteractWithBlock.subscribe(event=>{
+  try{
+    if(event.block.typeId!=="bvp:ender_chest")return;
+    event.cancel=true;
+    system.run(()=>openEnderChest(event.player));
+  }catch(e){console.warn("[BVP] Ender Chest interaction failed: "+e)}
+});
 world.afterEvents.playerDimensionChange.subscribe(({player})=>{system.run(()=>{try{switchProfile(player)}catch(e){console.warn("[BVP] Dimension switch: "+e)}})});
 world.afterEvents.playerLeave.subscribe(({playerId})=>{const p=world.getPlayers().find(x=>x.id===playerId);if(p)saveActive(p);active.delete(playerId);lastSave.delete(playerId)});
 system.runInterval(()=>{for(const p of world.getPlayers()){try{if(!active.has(p.id))switchProfile(p);const st=active.get(p.id);if(st&&st.group<0){try{p.setDynamicProperty("bvp:return_location",JSON.stringify({dimension:p.dimension.id,x:p.location.x,y:p.location.y,z:p.location.z}))}catch{}}
