@@ -1,166 +1,99 @@
 import {
-  world,
-  system,
-  CommandPermissionLevel,
-  CustomCommandStatus
+  world, system, CommandPermissionLevel, CustomCommandStatus, EquipmentSlot, ItemStack
 } from "@minecraft/server";
 import { ModalFormData } from "@minecraft/server-ui";
 
 const PREFIX = "§8[§dBlemmVerse Profiles§8] §r";
 const SETTINGS_KEY = "bvp:settings";
-const ENTITY_KEY = "bvp:ender_entity";
 const SLOT_COUNT = 5;
+const DIMENSIONS = Array.from({length:SLOT_COUNT},(_,i)=>"blemmverse:dimension_"+(i+1));
+const active = new Map();
+const lastSave = new Map();
 
-function say(player, message) {
-  try { player.sendMessage(PREFIX + message); } catch {}
+function say(p,m){try{p.sendMessage(PREFIX+m)}catch{}}
+function admin(p){try{return p.hasTag("bv.admin")}catch{return false}}
+function defaults(){return {enabled:true,main:true,armor:true,offhand:true,xp:false,enderChest:false,groups:[0,1,2,3,4]}}
+function settings(){
+  const raw=world.getDynamicProperty(SETTINGS_KEY);
+  if(typeof raw!=="string")return defaults();
+  try{const v=JSON.parse(raw),d=defaults();return {...d,...v,groups:Array.from({length:5},(_,i)=>Number.isInteger(v.groups?.[i])&&v.groups[i]>=0&&v.groups[i]<=4?v.groups[i]:i)}}catch{return defaults()}
 }
-function isAdmin(player) {
-  try { return player.hasTag("bv.admin"); } catch { return false; }
+function prop(p,key){return "bvp:"+p.id+":"+key}
+function profileKey(group){return "profile_"+group}
+function isBV(id){return DIMENSIONS.indexOf(id)>=0}
+function groupFor(id,s){const slot=DIMENSIONS.indexOf(id);return slot<0?-1:s.groups[slot]}
+function encodeItem(item){
+  if(!item)return null;
+  return {typeId:item.typeId,amount:item.amount,nameTag:item.nameTag??null,lore:item.getLore?.()??[],keepOnDeath:!!item.keepOnDeath,lockMode:item.lockMode??"none"};
 }
-function defaultSettings() {
-  return {
-    enabled: true,
-    main: true,
-    armor: true,
-    offhand: true,
-    xp: true,
-    enderChest: true,
-    groups: [0, 1, 2, 3, 4]
-  };
+function decodeItem(data){
+  if(!data||typeof data.typeId!=="string")return undefined;
+  try{const item=new ItemStack(data.typeId,Math.max(1,Math.min(64,Number(data.amount)||1)));if(data.nameTag)item.nameTag=data.nameTag;if(Array.isArray(data.lore)&&data.lore.length)item.setLore(data.lore);item.keepOnDeath=!!data.keepOnDeath;if(data.lockMode)item.lockMode=data.lockMode;return item}catch{return undefined}
 }
-function getSettings() {
-  const raw = world.getDynamicProperty(SETTINGS_KEY);
-  if (typeof raw !== "string") return defaultSettings();
-  try {
-    const saved = JSON.parse(raw);
-    const base = defaultSettings();
-    return {
-      ...base,
-      ...saved,
-      groups: Array.from({ length: SLOT_COUNT }, (_, i) => {
-        const n = Number(saved.groups && saved.groups[i]);
-        return Number.isInteger(n) && n >= 0 && n <= 4 ? n : i;
-      })
-    };
-  } catch {
-    return defaultSettings();
-  }
+function getContainer(p){return p.getComponent("minecraft:inventory")?.container}
+function getEquip(p){return p.getComponent("minecraft:equippable")}
+function capture(p,s){
+  const result={v:1,main:[],armor:{},offhand:null};
+  if(s.main){const c=getContainer(p);if(c)for(let i=0;i<c.size;i++)result.main.push(encodeItem(c.getItem(i)))}
+  if(s.armor||s.offhand){const e=getEquip(p);if(e){
+    if(s.armor)for(const [key,slot] of [["head",EquipmentSlot.Head],["chest",EquipmentSlot.Chest],["legs",EquipmentSlot.Legs],["feet",EquipmentSlot.Feet]])result.armor[key]=encodeItem(e.getEquipment(slot));
+    if(s.offhand)result.offhand=encodeItem(e.getEquipment(EquipmentSlot.Offhand));
+  }}
+  return result;
 }
-function saveSettings(settings) {
-  world.setDynamicProperty(SETTINGS_KEY, JSON.stringify(settings));
+function clearAndRestore(p,data,s){
+  const c=getContainer(p),e=getEquip(p);
+  if(s.main&&c){for(let i=0;i<c.size;i++)c.setItem(i);for(let i=0;i<Math.min(c.size,data.main?.length??0);i++){const it=decodeItem(data.main[i]);if(it)c.setItem(i,it)}}
+  if(e&&s.armor){for(const [key,slot] of [["head",EquipmentSlot.Head],["chest",EquipmentSlot.Chest],["legs",EquipmentSlot.Legs],["feet",EquipmentSlot.Feet]])e.setEquipment(slot,decodeItem(data.armor?.[key]))}
+  if(e&&s.offhand)e.setEquipment(EquipmentSlot.Offhand,decodeItem(data.offhand));
 }
-
-async function openConfig(player) {
-  if (!isAdmin(player)) {
-    say(player, "Admin permission required. Add the bv.admin tag.");
-    return;
-  }
-  const current = getSettings();
-  const groupOptions = ["Independent", "Shared group 1", "Shared group 2", "Shared group 3", "Shared group 4"];
-  const form = new ModalFormData()
-    .title("BlemmVerse - Profiles")
-    .toggle("Enable inventory profiles", { defaultValue: current.enabled })
-    .toggle("Main inventory", { defaultValue: current.main })
-    .toggle("Armor", { defaultValue: current.armor })
-    .toggle("Offhand", { defaultValue: current.offhand })
-    .toggle("XP level and progress", { defaultValue: current.xp })
-    .toggle("Private Ender Chest storage", { defaultValue: current.enderChest });
-  for (let i = 0; i < SLOT_COUNT; i++) {
-    form.dropdown("BV-Core dimension " + (i + 1) + " inventory group", groupOptions, {
-      defaultValue: current.groups[i]
-    });
-  }
-  try {
-    const result = await form.show(player);
-    if (result.canceled || !result.formValues) return;
-    const values = result.formValues;
-    saveSettings({
-      enabled: !!values[0],
-      main: !!values[1],
-      armor: !!values[2],
-      offhand: !!values[3],
-      xp: !!values[4],
-      enderChest: !!values[5],
-      groups: values.slice(6, 11).map((value, i) => Number.isInteger(value) ? value : i)
-    });
-    say(player, "Settings saved. Vanilla Overworld, Nether, and End are excluded.");
-  } catch (error) {
-    say(player, "Could not open the configuration GUI. Check the Content Log.");
-    console.warn("[BVP] Config GUI error: " + error);
-  }
+function save(p,key,s){try{const data=capture(p,s);p.setDynamicProperty(prop(p,key),JSON.stringify(data));return true}catch(err){console.warn("[BVP] Save failed: "+err);return false}}
+function load(p,key,s){
+  try{const raw=p.getDynamicProperty(prop(p,key));const data=typeof raw==="string"?JSON.parse(raw):{v:1,main:[],armor:{},offhand:null};clearAndRestore(p,data,s);return true}catch(err){console.warn("[BVP] Load failed: "+err);return false}
 }
-
-function getStorage(player) {
-  const id = player.getDynamicProperty(ENTITY_KEY);
-  if (typeof id !== "string" || !id) return undefined;
-  try {
-    const entity = world.getEntity(id);
-    if (entity && entity.isValid && entity.typeId === "bvp:ender_storage") return entity;
-  } catch {}
-  return undefined;
+function saveActive(p){
+  const state=active.get(p.id);if(!state||state.group<0)return;
+  save(p,profileKey(state.group),state.settings);
 }
-
-function createStorage(player) {
-  const existing = getStorage(player);
-  if (existing) return existing;
-  const head = player.getHeadLocation();
-  const entity = player.dimension.spawnEntity("bvp:ender_storage", {
-    x: head.x + 0.2,
-    y: head.y - 0.5,
-    z: head.z + 0.2
-  });
-  // Use an explicit owner tag instead of minecraft:tameable. Taming is not
-  // required for storage ownership and depended on an invalid placeholder item.
-  entity.addTag("bvp_private_storage");
-  entity.addTag("bvp_owner_" + player.id);
-  player.setDynamicProperty(ENTITY_KEY, entity.id);
-  return entity;
+function switchProfile(p){
+  const s=settings(),id=p.dimension.id,group=(s.enabled&&isBV(id))?groupFor(id,s):-1;
+  const prev=active.get(p.id);
+  if(!prev){if(group>=0){save(p,"vanilla_backup",s);load(p,profileKey(group),s)}active.set(p.id,{group,settings:s});return}
+  if(prev.group===group){prev.settings=s;return}
+  if(prev.group>=0)save(p,profileKey(prev.group),prev.settings);
+  else if(group>=0)save(p,"vanilla_backup",prev.settings);
+  if(group>=0)load(p,profileKey(group),s);
+  else if(prev.group>=0)load(p,"vanilla_backup",s);
+  active.set(p.id,{group,settings:s});
+  say(p,group>=0?"Loaded BV inventory profile.":prev.group>=0?"Restored your vanilla inventory.":"Inventory profile tracking ready.");
 }
-
-function prepareEnderChest(player) {
-  if (!getSettings().enderChest) {
-    say(player, "Private Ender Chest storage is disabled by an administrator.");
-    return;
-  }
-  try {
-    const entity = createStorage(player);
-    const inventory = entity.getComponent("minecraft:inventory")?.container;
-    if (!inventory || inventory.size !== 27) throw new Error("Private 27-slot inventory is unavailable.");
-    say(player, "Your private storage entity is ready. Its inventory is owner-restricted; the custom block interaction is the next step.");
-  } catch (error) {
-    say(player, "Could not prepare your private storage.");
-    console.warn("[BVP] Storage setup error: " + error);
-  }
-}
-
-function register(registry, name, description, handler) {
-  registry.registerCommand({
-    name: "bvp:" + name,
-    description,
-    permissionLevel: CommandPermissionLevel.Any,
-    cheatsRequired: false
-  }, (origin) => {
-    const player = origin.sourceEntity;
-    if (!player || player.typeId !== "minecraft:player") {
-      return { status: CustomCommandStatus.Failure, message: "Run this command as a player." };
-    }
-    system.run(() => handler(player));
-    return { status: CustomCommandStatus.Success, message: "BlemmVerse Profiles command received." };
+function register(registry,name,description,handler){
+  registry.registerCommand({name:"bvp:"+name,description,permissionLevel:CommandPermissionLevel.Any,cheatsRequired:false},origin=>{
+    const p=origin.sourceEntity;if(!p||p.typeId!=="minecraft:player")return {status:CustomCommandStatus.Failure,message:"Run as a player."};
+    system.run(()=>handler(p));return {status:CustomCommandStatus.Success,message:"BVP command received."}
   });
 }
-
-system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
-  register(customCommandRegistry, "config", "Open BlemmVerse Profiles configuration", openConfig);
-  register(customCommandRegistry, "enderchest", "Prepare private Ender Chest storage", prepareEnderChest);
-});
-
-world.afterEvents.playerInteractWithEntity.subscribe(({ player, target }) => {
-  if (target.typeId !== "bvp:ender_storage") return;
-  if (!target.hasTag("bvp_owner_" + player.id)) {
-    say(player, "This private storage belongs to another player.");
-  } else {
-    say(player, "This is your storage entity. The inventory-opening interface is not implemented yet.");
-  }
-});
-
-console.warn("[BVP] Separate Profiles pack loaded. Use /bvp:config and /bvp:enderchest.");
+async function openConfig(p){
+  if(!admin(p))return say(p,"Admin permission required (tag bv.admin).");
+  const s=settings(),opts=["Independent","Shared group 1","Shared group 2","Shared group 3","Shared group 4"];
+  const f=new ModalFormData().title("BlemmVerse - Profiles")
+    .toggle("Enable inventory profiles",{defaultValue:s.enabled})
+    .toggle("Main inventory",{defaultValue:s.main})
+    .toggle("Armor",{defaultValue:s.armor})
+    .toggle("Offhand",{defaultValue:s.offhand})
+    .toggle("XP profiles (not available in stable API)",{defaultValue:false})
+    .toggle("Ender Chest storage (not implemented)",{defaultValue:false});
+  for(let i=0;i<5;i++)f.dropdown("BV-Core dimension "+(i+1)+" group",opts,{defaultValue:s.groups[i]});
+  try{const r=await f.show(p);if(r.canceled||!r.formValues)return;const v=r.formValues;
+    const next={enabled:!!v[0],main:!!v[1],armor:!!v[2],offhand:!!v[3],xp:false,enderChest:false,groups:v.slice(6,11).map((n,i)=>Number.isInteger(n)?n:i)};
+    world.setDynamicProperty(SETTINGS_KEY,JSON.stringify(next));
+    saveActive(p);active.delete(p.id);switchProfile(p);
+    say(p,"Settings saved. Inventory profiles apply on dimension changes. XP and Ender Chest are disabled because stable APIs do not provide safe support for them yet.");
+  }catch(e){say(p,"Could not open configuration.");console.warn("[BVP] GUI: "+e)}
+}
+world.afterEvents.playerSpawn.subscribe(({player,initialSpawn})=>{if(initialSpawn)system.run(()=>{try{active.delete(player.id);switchProfile(player)}catch(e){console.warn("[BVP] Spawn sync: "+e)}})});
+world.afterEvents.playerDimensionChange.subscribe(({player})=>{system.run(()=>{try{switchProfile(player)}catch(e){console.warn("[BVP] Dimension switch: "+e)}})});
+world.afterEvents.playerLeave.subscribe(({playerId})=>{const p=world.getPlayers().find(x=>x.id===playerId);if(p)saveActive(p);active.delete(playerId);lastSave.delete(playerId)});
+system.runInterval(()=>{for(const p of world.getPlayers()){try{if(!active.has(p.id))switchProfile(p);const st=active.get(p.id);if(st&&st.group>=0){const now=system.currentTick;if(now-(lastSave.get(p.id)??0)>=100){saveActive(p);lastSave.set(p.id,now)}}}catch(e){console.warn("[BVP] Periodic profile sync: "+e)}}},20);
+system.beforeEvents.startup.subscribe(({customCommandRegistry:r})=>register(r,"config","Open BlemmVerse Profiles settings",openConfig));
+console.warn("[BVP] Inventory profile switching initialized. Item serialization preserves basic item identity, count, name, lore and lock flags; advanced item metadata may not survive a profile switch.");
