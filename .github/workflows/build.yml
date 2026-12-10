@@ -1,8 +1,8 @@
-name: Build BV-Core and Profiles
+name: Build BlemmVerse Profiles
 
 on:
   push:
-    branches: [main]
+    branches: [feature/blemmverse-profiles]
   workflow_dispatch:
 
 permissions:
@@ -10,97 +10,49 @@ permissions:
 
 jobs:
   build:
+    name: Build Profiles add-on
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Validate manifests, JSON, blocks, and scripts
+      - name: Validate Profiles pack
         run: |
           python - <<'PY'
           import json
           from pathlib import Path
-          bp = Path("BV-Core_BP")
-          rp = Path("BV-Core_RP")
-          pp = Path("BlemmVerse-Profiles_BP")
-          bm = json.loads((bp / "manifest.json").read_text())
-          rm = json.loads((rp / "manifest.json").read_text())
-          pm = json.loads((pp / "manifest.json").read_text())
-          assert bm["header"]["name"] == "BV-Core"
-          assert bm["header"]["min_engine_version"] == [1, 26, 50]
-          assert pm["header"]["name"] == "BlemmVerse - Profiles"
-          assert pm["header"]["min_engine_version"] == [1, 26, 60]
-          assert (bp / "scripts/main.js").is_file()
-          assert (pp / "scripts/main.js").is_file()
-          assert (pp / "entities/ender_storage.json").is_file()
-          assert (bp / "blocks/biome_grass.json").is_file()
-          assert (bp / "loot_tables/blocks/biome_grass.json").is_file()
-          assert bm["dependencies"][-1]["uuid"] == rm["header"]["uuid"]
-          assert len(list((bp / "dimensions").glob("*.json"))) == 5
-          for root in (bp, rp, pp):
-              for path in root.rglob("*.json"):
-                  json.loads(path.read_text(encoding="utf-8"))
-          block = json.loads((bp / "blocks/biome_grass.json").read_text())
-          assert block["minecraft:block"]["description"]["identifier"] == "blemmverse:biome_grass"
-          assert block["minecraft:block"]["components"]["minecraft:loot"] == "loot_tables/blocks/biome_grass.json"
-          atlas = json.loads((rp / "textures/terrain_texture.json").read_text())
-          assert "bv_grass_top" in atlas["texture_data"] and "bv_grass_side" in atlas["texture_data"]
-          storage = json.loads((pp / "entities/ender_storage.json").read_text())
-          inv = storage["minecraft:entity"]["components"]["minecraft:inventory"]
-          assert inv["inventory_size"] == 27 and inv["private"] and inv["restrict_to_owner"]
-          print("BV-Core and Profiles manifests, entity storage, and JSON validated.")
+          root = Path("BlemmVerse-Profiles_BP")
+          manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+          assert manifest["header"]["name"] == "BlemmVerse - Profiles"
+          assert manifest["header"]["min_engine_version"] == [1, 26, 60]
+          assert (root / "scripts/main.js").is_file()
+          assert (root / "entities/ender_storage.json").is_file()
+          for path in root.rglob("*.json"):
+              json.loads(path.read_text(encoding="utf-8"))
+          entity = json.loads((root / "entities/ender_storage.json").read_text(encoding="utf-8"))
+          inventory = entity["minecraft:entity"]["components"]["minecraft:inventory"]
+          assert inventory["inventory_size"] == 27
+          assert inventory["private"] and inventory["restrict_to_owner"]
+          print("BlemmVerse Profiles files and JSON validated.")
           PY
-          node --check BV-Core_BP/scripts/main.js
           node --check BlemmVerse-Profiles_BP/scripts/main.js
-
-      - name: Package BV-Core behavior pack
-        run: |
-          cd BV-Core_BP
-          zip -qr ../BV-Core.mcpack .
-
-      - name: Package BV-Core resource pack
-        run: |
-          cd BV-Core_RP
-          zip -qr ../BV-Core-Resources.mcpack .
-
-      - name: Package BV-Core add-on
-        run: |
-          mkdir -p release
-          cp BV-Core.mcpack BV-Core-Resources.mcpack release/
-          cd release
-          zip -q BV-Core.mcaddon BV-Core.mcpack BV-Core-Resources.mcpack
 
       - name: Package BlemmVerse Profiles
         run: |
           cd BlemmVerse-Profiles_BP
           zip -qr ../BlemmVerse-Profiles.mcpack .
 
-      - name: Validate installable archives
+      - name: Validate installable archive
         run: |
           python - <<'PY'
-          import io, zipfile
-          with zipfile.ZipFile("release/BV-Core.mcaddon") as addon:
-              assert set(addon.namelist()) == {"BV-Core.mcpack", "BV-Core-Resources.mcpack"}
-              for name in addon.namelist():
-                  with zipfile.ZipFile(io.BytesIO(addon.read(name))) as pack:
-                      assert "manifest.json" in pack.namelist()
-          with zipfile.ZipFile("BlemmVerse-Profiles.mcpack") as profiles:
-              assert "manifest.json" in profiles.namelist()
-              assert "scripts/main.js" in profiles.namelist()
-          print("BV-Core add-on and separate Profiles behavior pack are packaged.")
+          import zipfile
+          with zipfile.ZipFile("BlemmVerse-Profiles.mcpack") as pack:
+              assert "manifest.json" in pack.namelist()
+              assert "scripts/main.js" in pack.namelist()
+          print("BlemmVerse-Profiles.mcpack is ready.")
           PY
 
-      - name: Upload BV-Core installable files
-        uses: actions/upload-artifact@v4
-        with:
-          name: BV-Core-release
-          path: |
-            release/BV-Core.mcaddon
-            release/BV-Core.mcpack
-            release/BV-Core-Resources.mcpack
-          if-no-files-found: error
-
-      - name: Upload Profiles installable file
+      - name: Upload Profiles pack
         uses: actions/upload-artifact@v4
         with:
           name: BlemmVerse-Profiles-release
