@@ -147,8 +147,9 @@ function surfaceBlocks(biome) {
   if (biome === "swamp" || biome === "mangrove_swamp") return { top: "minecraft:mud", soil: "minecraft:dirt" };
   if (biome === "beach" || biome === "snowy_beach") return { top: biome === "snowy_beach" ? "minecraft:snow" : "minecraft:sand", soil: "minecraft:sand" };
   if (biome === "stony_shore") return { top: "minecraft:gravel", soil: "minecraft:stone" };
-  if (biome === "savanna" || biome === "savanna_plateau") return { top: "blemmverse:biome_grass", soil: "minecraft:dirt" };
-  return { top: "blemmverse:biome_grass", soil: "minecraft:dirt" };
+  if (biome === "savanna" || biome === "savanna_plateau") return { top: "minecraft:grass_block", soil: "minecraft:dirt" };
+  // Use the vanilla grass block so Bedrock applies the dimension biome tint.
+  return { top: "minecraft:grass_block", soil: "minecraft:dirt" };
 }
 
 const TREEGEN_IDS = {
