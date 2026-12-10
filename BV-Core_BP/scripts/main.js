@@ -531,9 +531,16 @@ function* generateMiningFrontier(task) {
         const caveDetail = smoothNoise(x - y, z + y * 3, 9, 709);
         if (y > BUILD_MIN_Y + 8 && y < surfaceY - 8 && caveNoise > 0.82 && caveDetail > 0.68) continue;
 
-        let type = y <= -8 ? "minecraft:deepslate" : "minecraft:stone";
+        // Blend stone into deepslate across a broad depth band, then
+        // introduce an uneven bedrock layer near the bottom of the world.
+        let type = "minecraft:stone";
+        if (y <= -16 || (y <= 0 && hash2(x, z, 4401 + y) < (0.25 + (Math.abs(y) / 16) * 0.75))) {
+          type = "minecraft:deepslate";
+        }
+        if (y === -62 && hash2(x, z, 4402) > 0.78) type = "minecraft:bedrock";
+        if (y === -61 && hash2(x, z, 4403) > 0.94) type = "minecraft:bedrock";
         const ore = oreAt(x, y, z);
-        if (ore) type = ore;
+        if (ore && type !== "minecraft:bedrock") type = ore;
         block.setType(type);
       }
       // Yield once per column: keep the server responsive while filling 100 columns.
