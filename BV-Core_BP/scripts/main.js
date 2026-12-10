@@ -21,7 +21,9 @@ const CHUNK_QUEUE = []; // Surface queue always has priority.
 const UNDERGROUND_QUEUE = [];
 const QUEUED = new Set();
 const UNDERGROUND_QUEUED = new Set();
+const PLAYER_CHUNKS = new Map();
 let chunkWorkerRunning = false;
+let ACTIVE_SEED = 0;
 
 function property(slot, key) { return `${PROPERTY_PREFIX}${slot}:${key}`; }
 function tell(player, message) { try { player.sendMessage(`${PREFIX}${message}`); } catch {} }
@@ -58,6 +60,7 @@ function saveSpawn(slot, p) {
   setConfig(slot, "spawn", JSON.stringify({ x: Math.floor(p.x) + 0.5, y: Math.floor(p.y), z: Math.floor(p.z) + 0.5 }));
 }
 function hash2(x, z, seed = 0) {
+  seed = (seed + ACTIVE_SEED) | 0;
   let n = Math.imul(x, 374761393) + Math.imul(z, 668265263) + Math.imul(seed, 1442695041);
   n = Math.imul(n ^ (n >>> 13), 1274126177);
   return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
@@ -220,7 +223,7 @@ function queueUnderground(slot, cx, cz) {
   UNDERGROUND_QUEUED.add(key);
   UNDERGROUND_QUEUE.push({ slot, cx, cz, key });
 }
-function queueNearbyChunks(player, slot, radius = 2) {
+function queueNearbyChunks(player, slot, radius = 1) {
   const p = player.location;
   const pcx = Math.floor(p.x / 16), pcz = Math.floor(p.z / 16);
   for (let ring = 0; ring <= radius; ring++) {
@@ -238,6 +241,7 @@ function queuePlayerUnderground(player, slot) {
   queueUnderground(slot, cx, cz);
 }
 function* generateNetherChunk(slot, cx, cz) {
+  ACTIVE_SEED = Number(world.getDynamicProperty(property(slot, "seed"))) || 0;
   const dimension = getDimension(slot);
   const minX = cx * 16, minZ = cz * 16;
   const probe = dimension.getBlock({x:minX+8,y:80,z:minZ+8});
@@ -278,6 +282,7 @@ function* generateNetherChunk(slot, cx, cz) {
 }
 
 function* generateEndChunk(slot, cx, cz) {
+  ACTIVE_SEED = Number(world.getDynamicProperty(property(slot, "seed"))) || 0;
   const dimension = getDimension(slot);
   const minX = cx * 16, minZ = cz * 16;
   const probe = dimension.getBlock({x:minX+8,y:80,z:minZ+8});
@@ -315,6 +320,7 @@ function* generateEndChunk(slot, cx, cz) {
 }
 
 function* generateSurfaceChunk(slot, cx, cz) {
+  ACTIVE_SEED = Number(world.getDynamicProperty(property(slot, "seed"))) || 0;
   const dimensionType = getConfig(slot).type;
   if (dimensionType === "nether") return yield* generateNetherChunk(slot, cx, cz);
   if (dimensionType === "end") return yield* generateEndChunk(slot, cx, cz);
@@ -536,51 +542,98 @@ function buildAndEnter(player, slot) {
   const spawnZ = saved ? saved.z : 8.5;
   const initialChunkX = Math.floor(spawnX / 16);
   const initialChunkZ = Math.floor(spawnZ / 16);
-  const key = chunkKey(slot, initialChunkX, initialChunkZ);
+  const initialRadius = 3; // 7x7 chunks = 112x112 blocks, the first ~100x100 play area.
+  const initialTasks = [];
+  for (let dx = -initialRadius; dx <= initialRadius; dx++) {
+    for (let dz = -initialRadius; dz <= initialRadius; dz++) {
+      initialTasks.push({ cx: initialChunkX + dx, cz: initialChunkZ + dz });
+    }
+  }
   BUILDING.add(slot);
-  tell(player, `Loading ${config.name}: entering safely, then generating the spawn chunk first...`);
-  // Enter high above the spawn so the destination chunk becomes loaded before block placement.
+  const seed = Number(world.getDynamicProperty(property(slot, "seed"))) || 0;
+  ACTIVE_SEED = seed;
+  tell(player, `Preparing ${config.name} (seed ${seed}). Generating the starting 100x100 area before you can play...`);
   try {
-    player.teleport({ x: spawnX, y: 180, z: spawnZ }, { dimension });
+    // Stage the player safely above the void while the initial region is prepared.
+    player.teleport({ x: spawnX, y: 280, z: spawnZ }, { dimension });
   } catch (e) {
     BUILDING.delete(slot);
-    tell(player, "Could not enter this custom dimension. Check the content log.");
+    tell(player, "Could not enter the custom dimension. Check the content log.");
     console.warn(`[BV-Core] Initial teleport failed: ${e}`);
     return;
   }
   system.runJob((function* () {
+    let stagingBuilt = false;
     try {
-      // Wait for the player's destination chunk to become available to the Script API.
       let centerBlock;
-      for (let retry = 0; retry < 100; retry++) {
+      for (let retry = 0; retry < 200; retry++) {
         try { centerBlock = dimension.getBlock({ x: Math.floor(spawnX), y: 100, z: Math.floor(spawnZ) }); } catch {}
         if (centerBlock) break;
         yield;
       }
       if (!centerBlock) throw new Error("Spawn chunk did not load after teleport.");
-      queueChunk(slot, initialChunkX, initialChunkZ);
+
+      // A temporary bedrock waiting pad keeps the player safe during pre-generation.
+      dimension.fillBlocks(
+        new BlockVolume(
+          { x: Math.floor(spawnX) - 2, y: 279, z: Math.floor(spawnZ) - 2 },
+          { x: Math.floor(spawnX) + 2, y: 279, z: Math.floor(spawnZ) + 2 }
+        ),
+        "minecraft:bedrock"
+      );
+      stagingBuilt = true;
+      player.teleport({ x: spawnX, y: 280, z: spawnZ }, { dimension });
+
+      for (const task of initialTasks) queueChunk(slot, task.cx, task.cz);
       startChunkWorker();
-      // Retry the spawn chunk while the destination dimension finishes loading.
-      // A single early getBlock miss must never leave the player above an empty void forever.
-      for (let retry = 0; retry < 1200 && !GENERATED.has(key); retry++) {
-        if (retry % 20 === 0) {
-          queueChunk(slot, initialChunkX, initialChunkZ);
+
+      let elapsed = 0;
+      let completed = 0;
+      const total = initialTasks.length;
+      while (completed < total && elapsed < 12000) {
+        if (elapsed % 20 === 0) {
+          for (const task of initialTasks) queueChunk(slot, task.cx, task.cz);
           startChunkWorker();
+          completed = initialTasks.reduce((count, task) => {
+            const key = chunkKey(slot, task.cx, task.cz);
+            return count + (GENERATED.has(key) || world.getDynamicProperty(property(slot, `surface:${task.cx}:${task.cz}`)) === true ? 1 : 0);
+          }, 0);
+          const percent = Math.floor((completed / total) * 100);
+          try { player.onScreenDisplay.setActionBar(`§eGenerating ${config.name} §f- §a${percent}% §7(${completed}/${total} chunks)`); } catch {}
         }
+        elapsed++;
         yield;
       }
-      if (!GENERATED.has(key)) throw new Error("Spawn chunk generation timed out; inspect the content log for the first BV-Core generation error.");
+      if (completed < total) {
+        throw new Error(`Initial area timed out at ${completed}/${total} chunks. Some chunks may be outside the loaded simulation area.`);
+      }
+
+      ACTIVE_SEED = seed;
       const surfaceY = findSurfaceY(dimension, spawnX, spawnZ, config.type);
+      if (stagingBuilt) {
+        dimension.fillBlocks(
+          new BlockVolume(
+            { x: Math.floor(spawnX) - 2, y: 279, z: Math.floor(spawnZ) - 2 },
+            { x: Math.floor(spawnX) + 2, y: 279, z: Math.floor(spawnZ) + 2 }
+          ),
+          "minecraft:air"
+        );
+      }
       const landing = { x: spawnX, y: surfaceY, z: spawnZ };
       player.teleport(landing, { dimension });
       if (!saved) saveSpawn(slot, landing);
-      tell(player, `Spawn surface generated! ${config.name} is ready. Nearby surfaces load first; underground generates as you explore.`);
-      queueNearbyChunks(player, slot, 3);
+      try { player.onScreenDisplay.setActionBar("§aStarting area ready!"); } catch {}
+      tell(player, `Starting area ready! ${config.name} is now open. New chunks generate as you explore.`);
+      PLAYER_CHUNKS.set(player.id, `${slot}:${Math.floor(player.location.x / 16)}:${Math.floor(player.location.z / 16)}`);
+      queueNearbyChunks(player, slot, 1);
       queuePlayerUnderground(player, slot);
       startChunkWorker();
     } catch (e) {
-      tell(player, "Chunk generation failed. You were kept above the void; try /bv:tp again.");
-      console.warn(`[BV-Core] Spawn generation error for slot ${slot}: ${e}`);
+      tell(player, "World preparation failed. You are being kept on the safe waiting platform; try /bv:tp again after checking the Content Log.");
+      console.warn(`[BV-Core] Initial area generation failed for slot ${slot}: ${e}`);
+      if (stagingBuilt) {
+        try { player.teleport({ x: spawnX, y: 280, z: spawnZ }, { dimension }); } catch {}
+      }
     } finally {
       BUILDING.delete(slot);
     }
@@ -589,13 +642,22 @@ function buildAndEnter(player, slot) {
 system.runInterval(() => {
   for (const player of world.getPlayers()) {
     const match = CUSTOM_DIMENSION_IDS.indexOf(player.dimension.id);
-    if (match < 0) continue;
+    if (match < 0) {
+      PLAYER_CHUNKS.delete(player.id);
+      continue;
+    }
     const slot = match + 1;
     const config = getConfig(slot);
-    if (!config.created || !config.enabled) continue;
-    // Visible surface is prioritized in a small radius; underground follows only the player's visited chunk.
-    queueNearbyChunks(player, slot, 2);
-    queuePlayerUnderground(player, slot);
+    if (!config.created || !config.enabled || BUILDING.has(slot)) continue;
+    const cx = Math.floor(player.location.x / 16);
+    const cz = Math.floor(player.location.z / 16);
+    const positionKey = `${slot}:${cx}:${cz}`;
+    if (PLAYER_CHUNKS.get(player.id) !== positionKey) {
+      PLAYER_CHUNKS.set(player.id, positionKey);
+      // Only enqueue the next 3x3 ring when the player crosses into a new chunk.
+      queueNearbyChunks(player, slot, 1);
+      queuePlayerUnderground(player, slot);
+    }
   }
   startChunkWorker();
 }, 20);
@@ -632,7 +694,8 @@ function handle(player, action, args = []) {
     setConfig(slot, "name", name);
     setConfig(slot, "type", type);
     setConfig(slot, "enabled", true);
-    tell(player, `Created "${name}" in slot ${slot}. Run /bv:tp ${slot} to generate and enter it.`);
+    setConfig(slot, "seed", Math.floor(Math.random() * 2147483646) + 1);
+    tell(player, `Created "${name}" in slot ${slot}. Set a seed with /bv:seed ${slot} <seed> (optional), then run /bv:tp ${slot}.`);
     return;
   }
   const slot = parseSlot(args[0]);
@@ -646,7 +709,20 @@ function handle(player, action, args = []) {
   if (action === "info") {
     if (!slot) return tell(player, "Usage: /bv:info <1-5>");
     const c = getConfig(slot);
-    return tell(player, `${c.name} | ${c.type} | ${c.enabled ? "Enabled" : "Disabled"} | Spawn: ${getSavedSpawn(slot) ? "saved" : "auto"}`);
+    const seed = Number(world.getDynamicProperty(property(slot, "seed"))) || 0;
+    return tell(player, `${c.name} | ${c.type} | ${c.enabled ? "Enabled" : "Disabled"} | Seed: ${seed} | Spawn: ${getSavedSpawn(slot) ? "saved" : "auto"}`);
+  }
+  if (action === "seed") {
+    if (!isAdmin(player)) return tell(player, "Admin permission required (tag bv.admin).");
+    const seedSlot = parseSlot(args[0]);
+    const seed = Number(args[1]);
+    if (!seedSlot || !Number.isSafeInteger(seed)) return tell(player, "Usage: /bv:seed <slot> <integer seed>");
+    if (!getConfig(seedSlot).created) return tell(player, "Create that dimension slot first.");
+    if (world.getDynamicProperty(property(seedSlot, "surface:0:0")) === true || world.getDynamicProperty(property(seedSlot, "spawn")) !== undefined) {
+      return tell(player, "This dimension has already started generating. Its seed is locked.");
+    }
+    setConfig(seedSlot, "seed", seed);
+    return tell(player, `Saved seed ${seed} for slot ${seedSlot}. It will be used when the world generates.`);
   }
   if (action === "tp" || action === "spawn") {
     if (!slot) return tell(player, `Usage: /bv:${action} <1-5>`);
@@ -685,6 +761,10 @@ system.beforeEvents.startup.subscribe((event) => {
   register(registry, "list", "List all five dimension slots", [], "list");
   register(registry, "info", "Show a dimension slot", [{ type: CustomCommandParamType.Integer, name: "slot" }], "info");
   register(registry, "tp", "Generate and travel to a dimension slot", [{ type: CustomCommandParamType.Integer, name: "slot" }], "tp");
+  register(registry, "seed", "Set the seed for an ungenerated dimension", [
+    { type: CustomCommandParamType.Integer, name: "slot" },
+    { type: CustomCommandParamType.String, name: "seed" }
+  ], "seed");
   register(registry, "create", "Create a dimension slot", [
     { type: CustomCommandParamType.Enum, name: "bv:dimension_type" },
     { type: CustomCommandParamType.String, name: "dimension_name" }
