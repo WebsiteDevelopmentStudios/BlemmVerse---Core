@@ -3,7 +3,8 @@ import {
   system,
   CustomCommandParamType,
   CustomCommandStatus,
-  CommandPermissionLevel
+  CommandPermissionLevel,
+  BlockVolume
 } from "@minecraft/server";
 
 const PREFIX = "§8[§bBV-Core§8] §r";
@@ -344,18 +345,24 @@ function* generateSurfaceChunk(slot, cx, cz) {
       // This avoids tens of thousands of individual Script API block calls.
       if (x === minX && z === minZ) {
         dimension.fillBlocks(
-          { x: minX, y: BUILD_MIN_Y, z: minZ },
-          { x: minX + 15, y: -1, z: minZ + 15 },
+          new BlockVolume(
+            { x: minX, y: BUILD_MIN_Y, z: minZ },
+            { x: minX + 15, y: -1, z: minZ + 15 }
+          ),
           "minecraft:deepslate"
         );
         dimension.fillBlocks(
-          { x: minX, y: 0, z: minZ },
-          { x: minX + 15, y: 39, z: minZ + 15 },
+          new BlockVolume(
+            { x: minX, y: 0, z: minZ },
+            { x: minX + 15, y: 39, z: minZ + 15 }
+          ),
           "minecraft:stone"
         );
         dimension.fillBlocks(
-          { x: minX, y: BUILD_MIN_Y, z: minZ },
-          { x: minX + 15, y: BUILD_MIN_Y, z: minZ + 15 },
+          new BlockVolume(
+            { x: minX, y: BUILD_MIN_Y, z: minZ },
+            { x: minX + 15, y: BUILD_MIN_Y, z: minZ + 15 }
+          ),
           "minecraft:bedrock"
         );
       }
@@ -479,7 +486,7 @@ function startChunkWorker() {
               GENERATED.add(surfaceTask.key);
               setConfig(surfaceTask.slot, `surface:${surfaceTask.cx}:${surfaceTask.cz}`, true);
             } else {
-              // Not loaded: retry after the player approaches again.
+              console.warn(`[BV-Core] Surface chunk not loaded yet; it will be retried: ${surfaceTask.key}`);
             }
           } catch (e) {
             console.warn(`[BV-Core] Surface generation failed (${surfaceTask.key}): ${e}`);
@@ -553,9 +560,16 @@ function buildAndEnter(player, slot) {
       if (!centerBlock) throw new Error("Spawn chunk did not load after teleport.");
       queueChunk(slot, initialChunkX, initialChunkZ);
       startChunkWorker();
-      // Wait only for the visible surface; underground generation is deferred.
-      for (let retry = 0; retry < 1200 && !GENERATED.has(key); retry++) yield;
-      if (!GENERATED.has(key)) throw new Error("Spawn chunk generation timed out.");
+      // Retry the spawn chunk while the destination dimension finishes loading.
+      // A single early getBlock miss must never leave the player above an empty void forever.
+      for (let retry = 0; retry < 1200 && !GENERATED.has(key); retry++) {
+        if (retry % 20 === 0) {
+          queueChunk(slot, initialChunkX, initialChunkZ);
+          startChunkWorker();
+        }
+        yield;
+      }
+      if (!GENERATED.has(key)) throw new Error("Spawn chunk generation timed out; inspect the content log for the first BV-Core generation error.");
       const surfaceY = findSurfaceY(dimension, spawnX, spawnZ, config.type);
       const landing = { x: spawnX, y: surfaceY, z: spawnZ };
       player.teleport(landing, { dimension });
