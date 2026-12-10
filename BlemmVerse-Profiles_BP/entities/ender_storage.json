@@ -39,8 +39,8 @@
         "tame_event": { "event": "bvp:on_tame", "target": "self" }
       },
       "minecraft:scale": { "value": 0.01 },
-      "minecraft:collision_box": { "width": 0.01, "height": 0.01 },
-      "minecraft:physics": { "has_collision": false, "has_gravity": false },
+      "minecraft:collision_box": { "width": 1.0, "height": 1.0 },
+      "minecraft:physics": { "has_collision": true, "has_gravity": false },
       "minecraft:pushable": { "is_pushable": false, "is_pushable_by_piston": false },
       "minecraft:damage_sensor": {
         "triggers": [{ "cause": "all", "deals_damage": false }]
