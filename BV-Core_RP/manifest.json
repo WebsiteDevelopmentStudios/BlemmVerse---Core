@@ -3,27 +3,15 @@
   "header": {
     "name": "BV-Core Resources",
     "description": "Textures and visual assets for BV-Core custom biome terrain.",
-    "uuid": "d3e4a1b2-5c6d-47e8-9f10-2a3b4c5d6e70",
-    "version": [
-      0,
-      1,
-      0
-    ],
-    "min_engine_version": [
-      1,
-      26,
-      50
-    ]
+    "uuid": "ebf2a597-06e3-4f3f-ae1e-6786f068aea3",
+    "version": [0, 1, 1],
+    "min_engine_version": [1, 26, 50]
   },
   "modules": [
     {
       "type": "resources",
-      "uuid": "e4f5b2c3-6d7e-4809-a021-3b4c5d6e7f81",
-      "version": [
-        0,
-        1,
-        0
-      ]
+      "uuid": "8adce06e-acca-4023-89ec-8e9e9e5c1cdd",
+      "version": [0, 1, 1]
     }
   ]
 }
