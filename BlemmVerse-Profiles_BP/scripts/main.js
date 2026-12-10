@@ -98,6 +98,7 @@ async function openConfig(p){
 world.afterEvents.playerSpawn.subscribe(({player,initialSpawn})=>{if(initialSpawn)system.run(()=>{try{active.delete(player.id);switchProfile(player)}catch(e){console.warn("[BVP] Spawn sync: "+e)}})});
 world.afterEvents.playerDimensionChange.subscribe(({player})=>{system.run(()=>{try{switchProfile(player)}catch(e){console.warn("[BVP] Dimension switch: "+e)}})});
 world.afterEvents.playerLeave.subscribe(({playerId})=>{const p=world.getPlayers().find(x=>x.id===playerId);if(p)saveActive(p);active.delete(playerId);lastSave.delete(playerId)});
-system.runInterval(()=>{for(const p of world.getPlayers()){try{if(!active.has(p.id))switchProfile(p);const st=active.get(p.id);if(st&&st.group>=0){const now=system.currentTick;if(now-(lastSave.get(p.id)??0)>=100){saveActive(p);lastSave.set(p.id,now)}}}catch(e){console.warn("[BVP] Periodic profile sync: "+e)}}},20);
+system.runInterval(()=>{for(const p of world.getPlayers()){try{if(!active.has(p.id))switchProfile(p);const st=active.get(p.id);if(st&&st.group<0){try{p.setDynamicProperty("bvp:return_location",JSON.stringify({dimension:p.dimension.id,x:p.location.x,y:p.location.y,z:p.location.z}))}catch{}}
+    if(st&&st.group>=0){const now=system.currentTick;if(now-(lastSave.get(p.id)??0)>=100){saveActive(p);lastSave.set(p.id,now)}}}catch(e){console.warn("[BVP] Periodic profile sync: "+e)}}},20);
 system.beforeEvents.startup.subscribe(({customCommandRegistry:r})=>register(r,"config","Open BlemmVerse Profiles settings",openConfig));
 console.warn("[BVP] Inventory profile switching initialized. Item serialization preserves basic item identity, count, name, lore and lock flags; advanced item metadata may not survive a profile switch.");
