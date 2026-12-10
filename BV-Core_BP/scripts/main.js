@@ -384,25 +384,9 @@ function* generateSurfaceChunk(slot, cx, cz) {
       const waterPool = pond;
       const topY = ocean ? 62 : waterPool ? h + 1 : h;
 
-      // Bulk-fill the deep foundation once per chunk, then shape each column above it.
-      // This avoids tens of thousands of individual Script API block calls.
+      // Keep the lower dimension void until a player opens a mining face.
+      // The bedrock safety floor is cheap to place once for this chunk.
       if (x === minX && z === minZ) {
-        dimension.fillBlocks(
-          new BlockVolume(
-            { x: minX, y: BUILD_MIN_Y, z: minZ },
-            { x: minX + 15, y: -9, z: minZ + 15 }
-          ),
-          "minecraft:deepslate"
-        );
-        dimension.fillBlocks(
-          new BlockVolume(
-            { x: minX, y: -8, z: minZ },
-            { x: minX + 15, y: 39, z: minZ + 15 }
-          ),
-          "minecraft:stone"
-        );
-        // Bedrock thickens irregularly toward the bottom instead of forming
-        // one perfectly flat sheet. Y=-64 remains an unbroken safety floor.
         dimension.fillBlocks(
           new BlockVolume(
             { x: minX, y: BUILD_MIN_Y, z: minZ },
@@ -410,24 +394,6 @@ function* generateSurfaceChunk(slot, cx, cz) {
           ),
           "minecraft:bedrock"
         );
-        for (let x = minX; x < minX + 16; x++) {
-          for (let z = minZ; z < minZ + 16; z++) {
-            const transition = -8 + Math.floor(hash2(x, z, 4401) * 9);
-            for (let y = -8; y <= -1; y++) {
-              const block = dimension.getBlock({ x, y, z });
-              if (block) block.setType(y <= transition ? "minecraft:deepslate" : "minecraft:stone");
-            }
-            const bedrockRoll = hash2(x, z, 4402);
-            if (bedrockRoll > 0.78) {
-              const block = dimension.getBlock({ x, y: -63, z });
-              if (block) block.setType("minecraft:bedrock");
-            }
-            if (bedrockRoll > 0.94) {
-              const block = dimension.getBlock({ x, y: -62, z });
-              if (block) block.setType("minecraft:bedrock");
-            }
-          }
-        }
       }
       // Fill only the variable upper terrain per column.
       for (let y = 40; y < h - 3; y++) {
@@ -516,30 +482,103 @@ function* generateSurfaceChunk(slot, cx, cz) {
   return true;
 }
 
-function* generateUndergroundChunk(slot, cx, cz) {
-  if (getConfig(slot).type === "nether" || getConfig(slot).type === "end") return true;
-  const config = getConfig(slot);
-  const dimension = getDimension(slot);
-  const minX = cx * 16, minZ = cz * 16;
-  for (let x = minX; x < minX + 16; x++) {
-    for (let z = minZ; z < minZ + 16; z++) {
-      const h = terrainHeight(x, z, config.type);
-      for (let y = BUILD_MIN_Y + 5; y < h - 4; y++) {
-        const block = dimension.getBlock({ x, y, z });
-        if (!block) return false;
-        // Carve caves only inside an already-solid foundation; preserve a deep floor.
+// Underground is intentionally left empty until a player opens a mining face.
+// When a block is broken, a compact 10x10x10 frontier is generated around that
+// opening. Only air is filled, so player builds and already-generated terrain survive.
+const FRONTIER_QUEUE = [];
+const FRONTIER_PENDING = new Set();
+let frontierWorkerRunning = false;
+
+function frontierKey(dimensionId, x, y, z) {
+  return `${dimensionId}:${x}:${y}:${z}`;
+}
+
+function queueMiningFrontier(player, brokenBlock) {
+  const dimensionId = player.dimension.id;
+  const slot = CUSTOM_DIMENSION_IDS.indexOf(dimensionId) + 1;
+  if (slot < 1 || getConfig(slot).type === "nether" || getConfig(slot).type === "end") return;
+  const p = brokenBlock.location;
+  const cx = Math.floor(p.x), cy = Math.floor(p.y), cz = Math.floor(p.z);
+  const key = frontierKey(dimensionId, cx, cy, cz);
+  if (FRONTIER_PENDING.has(key)) return;
+  FRONTIER_PENDING.add(key);
+  FRONTIER_QUEUE.push({ slot, x: cx, y: cy, z: cz, key });
+  startFrontierWorker();
+}
+
+function* generateMiningFrontier(task) {
+  const dimension = getDimension(task.slot);
+  ACTIVE_SEED = Number(world.getDynamicProperty(property(task.slot, "seed"))) || 0;
+  // Ten by ten columns, with a ten-block vertical window around the fresh air face.
+  // The broken block itself is left empty; all work happens around it.
+  const minX = task.x - 5, maxX = task.x + 4;
+  const minZ = task.z - 5, maxZ = task.z + 4;
+  const minY = Math.max(BUILD_MIN_Y + 1, task.y - 5);
+  const maxY = Math.min(BUILD_MAX_Y - 1, task.y + 4);
+
+  for (let x = minX; x <= maxX; x++) {
+    for (let z = minZ; z <= maxZ; z++) {
+      const surfaceY = terrainHeight(x, z, getConfig(task.slot).type);
+      for (let y = minY; y <= Math.min(maxY, surfaceY - 4); y++) {
+        if (x === task.x && y === task.y && z === task.z) continue;
+        let block;
+        try { block = dimension.getBlock({ x, y, z }); } catch { return false; }
+        if (!block || block.typeId !== "minecraft:air") continue;
+
+        // Deterministic cave pockets stay open; all other exposed void becomes
+        // the correct depth material, with ore rolls only in solid candidates.
         const caveNoise = smoothNoise(x + y * 2, z - y, 17, 707);
         const caveDetail = smoothNoise(x - y, z + y * 3, 9, 709);
-        const cave = y > BUILD_MIN_Y + 8 && y < h - 8 && caveNoise > 0.82 && caveDetail > 0.68;
-        if (cave) block.setType("minecraft:air");
-        else if (config.type === "overworld" || config.type === "lifesteal") {
-          const ore = oreAt(x, y, z);
-          if (ore) block.setType(ore);
+        if (y > BUILD_MIN_Y + 8 && y < surfaceY - 8 && caveNoise > 0.82 && caveDetail > 0.68) continue;
+
+        let type = y <= -8 ? "minecraft:deepslate" : "minecraft:stone";
+        const ore = oreAt(x, y, z);
+        if (ore) type = ore;
+        block.setType(type);
+      }
+      // Yield once per column: keep the server responsive while filling 100 columns.
+      yield;
+    }
+  }
+  return true;
+}
+
+function startFrontierWorker() {
+  if (frontierWorkerRunning || !FRONTIER_QUEUE.length) return;
+  frontierWorkerRunning = true;
+  system.runJob((function* () {
+    try {
+      while (FRONTIER_QUEUE.length) {
+        const task = FRONTIER_QUEUE.shift();
+        try {
+          const done = yield* generateMiningFrontier(task);
+          if (!done) console.warn(`[BV-Core] Mining frontier could not access loaded blocks at ${task.x},${task.y},${task.z}; it will retry on the next break.`);
+        } catch (error) {
+          console.warn(`[BV-Core] Mining frontier generation failed: ${error}`);
+        } finally {
+          FRONTIER_PENDING.delete(task.key);
         }
         yield;
       }
+    } finally {
+      frontierWorkerRunning = false;
+      if (FRONTIER_QUEUE.length) startFrontierWorker();
     }
+  })());
+}
+
+world.afterEvents.playerBreakBlock.subscribe((event) => {
+  try {
+    const player = event.player;
+    if (!player || !CUSTOM_DIMENSION_IDS.includes(player.dimension.id)) return;
+    queueMiningFrontier(player, event.block);
+  } catch (error) {
+    console.warn(`[BV-Core] Could not queue mining frontier: ${error}`);
   }
+});
+
+function* generateUndergroundChunk(slot, cx, cz) {
+  // Deferred by design: underground terrain is generated only as mining exposes it.
   return true;
 }
 function startChunkWorker() {
@@ -711,7 +750,6 @@ function buildAndEnter(player, slot) {
       tell(player, `Starting area ready! ${config.name} is open. New chunks generate as you explore.`);
       PLAYER_CHUNKS.set(player.id, `${slot}:${Math.floor(landing.x / 16)}:${Math.floor(landing.z / 16)}`);
       queueNearbyChunks(player, slot, 1);
-      queuePlayerUnderground(player, slot);
       startChunkWorker();
     } catch (e) {
       tell(player, `World preparation failed: ${e}. The admin player was used as the chunk loader; check the Content Log for the generation error.`);
@@ -738,7 +776,6 @@ system.runInterval(() => {
       PLAYER_CHUNKS.set(player.id, positionKey);
       // Only enqueue the next 3x3 ring when the player crosses into a new chunk.
       queueNearbyChunks(player, slot, 1);
-      queuePlayerUnderground(player, slot);
     }
   }
   startChunkWorker();
