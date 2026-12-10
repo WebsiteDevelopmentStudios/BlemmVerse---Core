@@ -82,12 +82,10 @@ function writeEnderStorage(p,group,slots){
   catch(e){console.warn("[BVP] Ender Chest save failed: "+e);say(p,"Storage could not be saved. Remove items with very long names or lore and try again.");return false}
 }
 async function openEnderChest(p){
-  const s=settings();
-  let state=active.get(p.id);
-  if(!s.enderChest)return say(p,"Ender Chest storage is disabled in /bvp:config.");
-  if(!state){switchProfile(p);state=active.get(p.id);}
-  const group=state&&state.group>=0?state.group:"vanilla";
-  const slots=readEnderStorage(p,group);
+  const s=settings(),state=active.get(p.id);
+  if(!s.enabled||!s.enderChest)return say(p,"Ender Chest profiles are disabled in /bvp:config.");
+  if(!state||state.group<0)return say(p,"Enter a BV-Core dimension to access your profile Ender Chest.");
+  const group=state.group,slots=readEnderStorage(p,group);
   const filled=slots.map((item,i)=>item?("Slot "+(i+1)+": "+item.typeId+" x"+item.amount):null).filter(Boolean);
   const form=new ActionFormData().title("BlemmVerse Ender Chest")
     .body("Profile storage - "+filled.length+"/27 occupied\n\n"+(filled.join("\n")||"Your Ender Chest is empty."))
@@ -145,20 +143,6 @@ async function openConfig(p){
   }catch(e){say(p,"Could not open configuration.");console.warn("[BVP] GUI: "+e)}
 }
 world.afterEvents.playerSpawn.subscribe(({player,initialSpawn})=>{if(initialSpawn)system.run(()=>{try{active.delete(player.id);switchProfile(player)}catch(e){console.warn("[BVP] Spawn sync: "+e)}})});
-world.afterEvents.playerPlaceBlock.subscribe(({block,player})=>{
-  try{
-    if(block.typeId!=="minecraft:ender_chest")return;
-    block.setType("bvp:ender_chest");
-    player.sendMessage(PREFIX+"Ender Chest linked to your BlemmVerse storage.");
-  }catch(e){console.warn("[BVP] Ender Chest replacement failed: "+e)}
-});
-world.beforeEvents.playerInteractWithBlock.subscribe(event=>{
-  try{
-    if(event.block.typeId!=="bvp:ender_chest")return;
-    event.cancel=true;
-    system.run(()=>openEnderChest(event.player));
-  }catch(e){console.warn("[BVP] Ender Chest interaction failed: "+e)}
-});
 world.afterEvents.playerDimensionChange.subscribe(({player})=>{system.run(()=>{try{switchProfile(player)}catch(e){console.warn("[BVP] Dimension switch: "+e)}})});
 world.afterEvents.playerLeave.subscribe(({playerId})=>{const p=world.getPlayers().find(x=>x.id===playerId);if(p)saveActive(p);active.delete(playerId);lastSave.delete(playerId)});
 system.runInterval(()=>{for(const p of world.getPlayers()){try{if(!active.has(p.id))switchProfile(p);const st=active.get(p.id);if(st&&st.group<0){try{p.setDynamicProperty("bvp:return_location",JSON.stringify({dimension:p.dimension.id,x:p.location.x,y:p.location.y,z:p.location.z}))}catch{}}

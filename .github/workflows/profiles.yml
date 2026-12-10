@@ -48,19 +48,19 @@ jobs:
           cd ../BlemmVerse-Profiles_RP
           zip -qr ../BlemmVerse-Profiles_RP.mcpack .
           cd ..
-          zip -q BlemmVerse-Profiles.mcaddon BlemmVerse-Profiles_BP.mcpack BlemmVerse-Profiles_RP.mcpack
+          zip -qr BlemmVerse-Profiles.mcaddon BlemmVerse-Profiles_BP BlemmVerse-Profiles_RP
 
       - name: Validate installable archive
         run: |
           python - <<'PY'
           import zipfile
-          with zipfile.ZipFile("BlemmVerse-Profiles.mcpack") as pack:
+          with zipfile.ZipFile("BlemmVerse-Profiles_BP.mcpack") as pack:
               assert "manifest.json" in pack.namelist()
               assert "scripts/main.js" in pack.namelist()
               assert "blocks/ender_chest.json" in pack.namelist()
           with zipfile.ZipFile("BlemmVerse-Profiles.mcaddon") as addon:
-              assert "BlemmVerse-Profiles_BP.mcpack" in addon.namelist()
-              assert "BlemmVerse-Profiles_RP.mcpack" in addon.namelist()
+              assert "BlemmVerse-Profiles_BP/manifest.json" in addon.namelist()
+              assert "BlemmVerse-Profiles_RP/manifest.json" in addon.namelist()
           print("BlemmVerse-Profiles.mcaddon is ready.")
           PY
 
