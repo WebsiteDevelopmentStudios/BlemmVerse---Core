@@ -58,7 +58,11 @@ function saveActive(p){
 function switchProfile(p){
   const s=settings(),id=p.dimension.id,group=(s.enabled&&isBV(id))?groupFor(id,s):-1;
   const prev=active.get(p.id);
-  if(!prev){if(group>=0){save(p,"vanilla_backup",s);load(p,profileKey(group),s)}active.set(p.id,{group,settings:s});return}
+  if(!prev){
+    if(group>=0){load(p,profileKey(group),s)}
+    else if(p.getDynamicProperty(prop(p,"vanilla_initialized"))!==true){save(p,"vanilla_backup",s);p.setDynamicProperty(prop(p,"vanilla_initialized"),true)}
+    active.set(p.id,{group,settings:s});return
+  }
   if(prev.group===group){prev.settings=s;return}
   if(prev.group>=0)save(p,profileKey(prev.group),prev.settings);
   else if(group>=0)save(p,"vanilla_backup",prev.settings);
