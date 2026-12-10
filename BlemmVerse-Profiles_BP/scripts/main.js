@@ -12,7 +12,7 @@ const lastSave = new Map();
 
 function say(p,m){try{p.sendMessage(PREFIX+m)}catch{}}
 function admin(p){try{return p.hasTag("bv.admin")}catch{return false}}
-function defaults(){return {enabled:true,main:true,armor:true,offhand:true,xp:false,enderChest:false,groups:[0,1,2,3,4]}}
+function defaults(){return {enabled:true,main:true,armor:true,offhand:true,xp:false,enderChest:false,groups:[0,0,0,0,0]}}
 function settings(){
   const raw=world.getDynamicProperty(SETTINGS_KEY);
   if(typeof raw!=="string")return defaults();
@@ -21,7 +21,7 @@ function settings(){
 function prop(p,key){return "bvp:"+p.id+":"+key}
 function profileKey(group){return "profile_"+group}
 function isBV(id){return DIMENSIONS.indexOf(id)>=0}
-function groupFor(id,s){const slot=DIMENSIONS.indexOf(id);return slot<0?-1:s.groups[slot]}
+function groupFor(id,s){const slot=DIMENSIONS.indexOf(id);if(slot<0)return -1;const selected=s.groups[slot];return selected===0?10+slot:selected}
 function encodeItem(item){
   if(!item)return null;
   return {typeId:item.typeId,amount:item.amount,nameTag:item.nameTag??null,lore:item.getLore?.()??[],keepOnDeath:!!item.keepOnDeath,lockMode:item.lockMode??"none"};
