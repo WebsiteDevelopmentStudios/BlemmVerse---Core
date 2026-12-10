@@ -1,0 +1,60 @@
+name: Build BlemmVerse Profiles
+
+on:
+  push:
+    branches: [feature/blemmverse-profiles]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Profiles add-on
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate Profiles pack
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("BlemmVerse-Profiles_BP")
+          manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+          assert manifest["header"]["name"] == "BlemmVerse - Profiles"
+          assert manifest["header"]["min_engine_version"] == [1, 26, 60]
+          assert (root / "scripts/main.js").is_file()
+          assert (root / "entities/ender_storage.json").is_file()
+          for path in root.rglob("*.json"):
+              json.loads(path.read_text(encoding="utf-8"))
+          entity = json.loads((root / "entities/ender_storage.json").read_text(encoding="utf-8"))
+          inventory = entity["minecraft:entity"]["components"]["minecraft:inventory"]
+          assert inventory["inventory_size"] == 27
+          assert inventory["private"] and inventory["restrict_to_owner"]
+          print("BlemmVerse Profiles files and JSON validated.")
+          PY
+          node --check BlemmVerse-Profiles_BP/scripts/main.js
+
+      - name: Package BlemmVerse Profiles
+        run: |
+          cd BlemmVerse-Profiles_BP
+          zip -qr ../BlemmVerse-Profiles.mcpack .
+
+      - name: Validate installable archive
+        run: |
+          python - <<'PY'
+          import zipfile
+          with zipfile.ZipFile("BlemmVerse-Profiles.mcpack") as pack:
+              assert "manifest.json" in pack.namelist()
+              assert "scripts/main.js" in pack.namelist()
+          print("BlemmVerse-Profiles.mcpack is ready.")
+          PY
+
+      - name: Upload Profiles pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: BlemmVerse-Profiles-release
+          path: BlemmVerse-Profiles.mcpack
+          if-no-files-found: error
