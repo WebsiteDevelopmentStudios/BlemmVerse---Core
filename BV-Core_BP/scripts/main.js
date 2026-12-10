@@ -132,11 +132,7 @@ function terrainHeight(x, z, type) {
   // Avoid nine noise evaluations per column; this is a major generation-time reduction.
   return rawTerrainHeight(x, z, type);
 }
-const GRASS_CATEGORIES=["plains","forest","savanna","jungle","taiga","snowy"];
-function grassCategory(b){if(b.includes("snow")||b==="grove"||b.includes("frozen"))return"snowy";if(b.includes("jungle"))return"jungle";if(b.includes("savanna"))return"savanna";if(b.includes("taiga"))return"taiga";if(b.includes("forest")||b==="swamp"||b==="mangrove_swamp")return"forest";return"plains";}
-function grassBlockAt(x,z,b){const own=grassCategory(b),dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];for(let r=1;r<=4;r++)for(const[dX,dZ]of dirs){const other=grassCategory(biomeAt(x+dX*r,z+dZ*r));if(other!==own){const p=[own,other].sort();return `blemmverse:grass_blend_${p[0]}_${p[1]}`;}}return `blemmverse:grass_${own}`;}
-function isGrassBlock(id){return id==="blemmverse:biome_grass"||id.startsWith("blemmverse:grass_");}
-\nfunction surfaceBlocks(biome) {
+function surfaceBlocks(biome) {
   if (biome === "desert" || biome.includes("badlands")) return { top: "minecraft:red_sand", soil: "minecraft:red_sandstone" };
   if (biome.includes("snow") || biome === "ice_spikes" || biome === "grove" || biome.includes("frozen")) return { top: "minecraft:snow_block", soil: "minecraft:dirt" };
   if (biome.includes("peak") || biome.includes("windswept")) return { top: "minecraft:stone", soil: "minecraft:stone" };
@@ -379,7 +375,7 @@ function* generateSurfaceChunk(slot, cx, cz) {
     for (let z = minZ; z < minZ + 16; z++) {
       const biome = biomeAt(x, z);
       const h = terrainHeight(x, z, config.type);
-      const surface = surfaceBlocks(biome);\n      const topBlock = surface.top === "blemmverse:biome_grass" ? grassBlockAt(x,z,biome) : surface.top;
+      const surface = surfaceBlocks(biome);
       const overworld = config.type === "overworld" || config.type === "lifesteal";
       const ocean = overworld && h < 62;
       // Deterministic inland ponds and rare lava pools, spaced on broad noise fields.
@@ -411,7 +407,7 @@ function* generateSurfaceChunk(slot, cx, cz) {
         if (!block) return false;
         if (waterPool && y >= h - 1) block.setType("minecraft:water");
         else if (y > h) block.setType(ocean || waterPool ? "minecraft:water" : "minecraft:air");
-        else if (y === h) block.setType(lavaPool ? "minecraft:magma_block" : topBlock);
+        else if (y === h) block.setType(lavaPool ? "minecraft:magma_block" : surface.top);
         else if (y >= h - 3) block.setType(surface.soil);
         else if (y === h - 4) {
           block.setType(hash2(x, z, 4403) > 0.48 ? "minecraft:stone" : surface.soil);

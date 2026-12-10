@@ -4,88 +4,11 @@
     1,
     0
   ],
-  "blemmverse:grass_plains": {
+  "blemmverse:biome_grass": {
     "sound": "grass",
-    "textures": "bv_grass"
-  },
-  "blemmverse:grass_forest": {
-    "sound": "grass",
-    "textures": "bv_grass"
-  },
-  "blemmverse:grass_savanna": {
-    "sound": "grass",
-    "textures": "bv_grass"
-  },
-  "blemmverse:grass_jungle": {
-    "sound": "grass",
-    "textures": "bv_grass"
-  },
-  "blemmverse:grass_taiga": {
-    "sound": "grass",
-    "textures": "bv_grass"
-  },
-  "blemmverse:grass_snowy": {
-    "sound": "grass",
-    "textures": "bv_grass"
-  },
-  "blemmverse:grass_blend_plains_forest": {
-    "sound": "grass",
-    "textures": "bv_grass"
-  },
-  "blemmverse:grass_blend_plains_savanna": {
-    "sound": "grass",
-    "textures": "bv_grass"
-  },
-  "blemmverse:grass_blend_plains_jungle": {
-    "sound": "grass",
-    "textures": "bv_grass"
-  },
-  "blemmverse:grass_blend_plains_taiga": {
-    "sound": "grass",
-    "textures": "bv_grass"
-  },
-  "blemmverse:grass_blend_plains_snowy": {
-    "sound": "grass",
-    "textures": "bv_grass"
-  },
-  "blemmverse:grass_blend_forest_savanna": {
-    "sound": "grass",
-    "textures": "bv_grass"
-  },
-  "blemmverse:grass_blend_forest_jungle": {
-    "sound": "grass",
-    "textures": "bv_grass"
-  },
-  "blemmverse:grass_blend_forest_taiga": {
-    "sound": "grass",
-    "textures": "bv_grass"
-  },
-  "blemmverse:grass_blend_forest_snowy": {
-    "sound": "grass",
-    "textures": "bv_grass"
-  },
-  "blemmverse:grass_blend_savanna_jungle": {
-    "sound": "grass",
-    "textures": "bv_grass"
-  },
-  "blemmverse:grass_blend_savanna_taiga": {
-    "sound": "grass",
-    "textures": "bv_grass"
-  },
-  "blemmverse:grass_blend_savanna_snowy": {
-    "sound": "grass",
-    "textures": "bv_grass"
-  },
-  "blemmverse:grass_blend_jungle_taiga": {
-    "sound": "grass",
-    "textures": "bv_grass"
-  },
-  "blemmverse:grass_blend_jungle_snowy": {
-    "sound": "grass",
-    "textures": "bv_grass"
-  },
-  "blemmverse:grass_blend_taiga_snowy": {
-    "sound": "grass",
-    "textures": "bv_grass"
+    "textures": {
+      "up": "grass_top",
+      "side": "grass_side"
+    }
   }
 }

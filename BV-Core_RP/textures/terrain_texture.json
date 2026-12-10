@@ -6,6 +6,12 @@
   "texture_data": {
     "bv_grass": {
       "textures": "textures/blocks/grass_top"
+    },
+    "bv_grass_top": {
+      "textures": "textures/blocks/grass_top"
+    },
+    "bv_grass_side": {
+      "textures": "textures/blocks/grass_side"
     }
   }
 }
