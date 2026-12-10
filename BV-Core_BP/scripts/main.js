@@ -183,13 +183,14 @@ function placeTree(dimension, x, y, z, biome, seed) {
   const base = dimension.getBlock({x,y,z});
   if (!ground || !base || base.typeId !== "minecraft:air") return;
   if (!["blemmverse:biome_grass","minecraft:dirt","minecraft:podzol","minecraft:mud"].includes(ground.typeId)) return;
-  try {
-    // These registered helper entities are summonable for testing/admin use too:
-    // /summon blemmverse:treegen_oak ~ ~ ~
-    dimension.spawnEntity(TREEGEN_IDS[family], {x:x+0.5,y,z:z+0.5});
-  } catch (error) {
-    bvLog(`[BV-Core] Could not spawn ${TREEGEN_IDS[family]}: ${error}`);
-  }
+  // Generate directly instead of depending on a helper entity spawning during
+  // chunk generation. The summonable treegen entities remain available for testing.
+  system.run(() => growTreeFromGenerator({
+    typeId: TREEGEN_IDS[family],
+    dimension,
+    location: { x: x + 0.5, y, z: z + 0.5 },
+    remove() {}
+  }));
 }
 
 const TREE_FEATURES = {

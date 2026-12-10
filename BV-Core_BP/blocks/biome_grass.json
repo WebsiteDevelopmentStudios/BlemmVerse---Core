@@ -4,7 +4,8 @@
     "description": {
       "identifier": "blemmverse:biome_grass",
       "menu_category": {
-        "category": "nature"
+        "category": "nature",
+        "group": "minecraft:itemGroup.name.bv_core_items"
       }
     },
     "components": {

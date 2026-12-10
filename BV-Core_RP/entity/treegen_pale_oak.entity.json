@@ -1,0 +1,9 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "blemmverse:treegen_pale_oak",
+      "render_controllers": []
+    }
+  }
+}
