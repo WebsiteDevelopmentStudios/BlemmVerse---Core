@@ -124,17 +124,9 @@ function rawTerrainHeight(x, z, type) {
 }
 
 function terrainHeight(x, z, type) {
-  // Blend nearby height samples to soften slopes and remove chunk-edge cliffs.
-  const center = rawTerrainHeight(x, z, type) * 4;
-  const north = rawTerrainHeight(x, z - 4, type);
-  const south = rawTerrainHeight(x, z + 4, type);
-  const east = rawTerrainHeight(x + 4, z, type);
-  const west = rawTerrainHeight(x - 4, z, type);
-  const diagonal = rawTerrainHeight(x - 3, z - 3, type)
-    + rawTerrainHeight(x + 3, z - 3, type)
-    + rawTerrainHeight(x - 3, z + 3, type)
-    + rawTerrainHeight(x + 3, z + 3, type);
-  return Math.floor((center + north + south + east + west + diagonal) / 12);
+  // rawTerrainHeight uses continuous noise, so adjacent columns already join smoothly.
+  // Avoid nine noise evaluations per column; this is a major generation-time reduction.
+  return rawTerrainHeight(x, z, type);
 }
 function surfaceBlocks(biome) {
   if (biome === "desert" || biome.includes("badlands")) return { top: "minecraft:red_sand", soil: "minecraft:red_sandstone" };
@@ -268,14 +260,33 @@ function* generateSurfaceChunk(slot, cx, cz) {
       const waterPool = pond;
       const topY = ocean ? 62 : waterPool ? h + 1 : h;
 
-      // Solid foundation first; underground features are carved later.
-      for (let y = BUILD_MIN_Y; y < h - 3; y++) {
+      // Bulk-fill the deep foundation once per chunk, then shape each column above it.
+      // This avoids tens of thousands of individual Script API block calls.
+      if (x === minX && z === minZ) {
+        dimension.fillBlocks(
+          { x: minX, y: BUILD_MIN_Y, z: minZ },
+          { x: minX + 15, y: -1, z: minZ + 15 },
+          "minecraft:deepslate"
+        );
+        dimension.fillBlocks(
+          { x: minX, y: 0, z: minZ },
+          { x: minX + 15, y: 39, z: minZ + 15 },
+          "minecraft:stone"
+        );
+        dimension.fillBlocks(
+          { x: minX, y: BUILD_MIN_Y, z: minZ },
+          { x: minX + 15, y: BUILD_MIN_Y, z: minZ + 15 },
+          "minecraft:bedrock"
+        );
+      }
+      // Fill only the variable upper terrain per column.
+      for (let y = 40; y < h - 3; y++) {
         const block = dimension.getBlock({ x, y, z });
         if (!block) return false;
-        block.setType(y === BUILD_MIN_Y ? "minecraft:bedrock" : y <= 0 ? "minecraft:deepslate" : "minecraft:stone");
+        block.setType("minecraft:stone");
       }
       yield;
-      for (let y = Math.max(BUILD_MIN_Y + 1, h - 3); y <= topY; y++) {
+      for (let y = Math.max(40, h - 3); y <= topY; y++) {
         const block = dimension.getBlock({ x, y, z });
         if (!block) return false;
         if (waterPool && y >= h - 1) block.setType("minecraft:water");
@@ -292,21 +303,31 @@ function* generateSurfaceChunk(slot, cx, cz) {
         if (block) block.setType("minecraft:air");
       }
 
-      // Underwater floor variation: gravel, clay, sand, seagrass, kelp and occasional coral.
+      // Underwater materials form broad, contiguous seabed patches, not a per-block mix.
       if (ocean) {
         const seabed = dimension.getBlock({x,y:h,z});
-        const underwaterRoll = hash2(x,z,1201);
-        if (seabed && underwaterRoll < 0.22) seabed.setType("minecraft:gravel");
-        else if (seabed && underwaterRoll < 0.29) seabed.setType("minecraft:clay");
-        else if (seabed && underwaterRoll < 0.43) seabed.setType("minecraft:sand");
-        if (h < 59 && underwaterRoll > 0.72 && underwaterRoll < 0.84) {
+        const patchNoise = smoothNoise(x, z, 28, 1201);
+        const fineNoise = smoothNoise(x, z, 9, 1203);
+        const seabedType = patchNoise < 0.31 ? "minecraft:gravel"
+          : patchNoise > 0.69 ? "minecraft:dirt" : "minecraft:sand";
+        if (seabed) {
+          seabed.setType(seabedType);
+          // Two-block transition edges keep patches organic rather than checkerboarded.
+          if (fineNoise > 0.78 && patchNoise > 0.27 && patchNoise < 0.35) seabed.setType("minecraft:gravel");
+          if (fineNoise < 0.22 && patchNoise > 0.65 && patchNoise < 0.73) seabed.setType("minecraft:sand");
+        }
+
+        // Seaweed grows in clustered ocean-floor meadows, with sparse kelp forests deeper down.
+        const seaweedPatch = smoothNoise(x, z, 34, 1205);
+        const seaweedDetail = hash2(Math.floor(x / 2), Math.floor(z / 2), 1206);
+        if (h < 60 && seaweedPatch > 0.54 && seaweedDetail > 0.30) {
           const plant = dimension.getBlock({x,y:h+1,z});
-          if (plant) plant.setType("minecraft:seagrass");
-        } else if (h < 57 && underwaterRoll > 0.94) {
-          const kelpHeight = 2 + Math.floor(hash2(x,z,1202)*4);
+          if (plant && plant.typeId === "minecraft:water") plant.setType("minecraft:seagrass");
+        } else if (h < 57 && seaweedPatch > 0.72 && seaweedDetail > 0.64) {
+          const kelpHeight = 2 + Math.floor(hash2(x,z,1202)*5);
           for(let dy=1;dy<=kelpHeight && h+dy<62;dy++){
             const kelp=dimension.getBlock({x,y:h+dy,z});
-            if(kelp) kelp.setType("minecraft:kelp");
+            if(kelp && kelp.typeId === "minecraft:water") kelp.setType("minecraft:kelp");
           }
         }
       }
@@ -503,6 +524,12 @@ function handle(player, action, args = []) {
     const type = String(args[0] || "").toLowerCase();
     const name = String(args[1] || "").trim();
     if (!TYPES.includes(type) || !name) return tell(player, "Usage: /bv:create <overworld|nether|end|lifesteal|oneblock> <dimension name>");
+    if (type === "lifesteal" && world.getDynamicProperty("bv_lifesteal:installed") !== true) {
+      return tell(player, "BlemmVerse - Lifesteal is not installed or enabled. Install its separate add-on first.");
+    }
+    if (type === "oneblock" && world.getDynamicProperty("bv_oneblock:installed") !== true) {
+      return tell(player, "BlemmVerse - OneBlock is not installed or enabled. Install its separate add-on first.");
+    }
     if (name.length > 32) return tell(player, "Names must be 32 characters or fewer.");
     const slot = findFreeSlot();
     if (!slot) return tell(player, "All five dimension slots are occupied.");
