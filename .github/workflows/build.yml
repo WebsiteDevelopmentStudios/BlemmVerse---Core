@@ -1,4 +1,4 @@
-name: Build BV-Core
+name: Build BV-Core and Profiles
 
 on:
   push:
@@ -22,16 +22,22 @@ jobs:
           from pathlib import Path
           bp = Path("BV-Core_BP")
           rp = Path("BV-Core_RP")
+          pp = Path("BlemmVerse-Profiles_BP")
           bm = json.loads((bp / "manifest.json").read_text())
           rm = json.loads((rp / "manifest.json").read_text())
+          pm = json.loads((pp / "manifest.json").read_text())
           assert bm["header"]["name"] == "BV-Core"
           assert bm["header"]["min_engine_version"] == [1, 26, 50]
+          assert pm["header"]["name"] == "BlemmVerse - Profiles"
+          assert pm["header"]["min_engine_version"] == [1, 26, 60]
           assert (bp / "scripts/main.js").is_file()
+          assert (pp / "scripts/main.js").is_file()
+          assert (pp / "entities/ender_storage.json").is_file()
           assert (bp / "blocks/biome_grass.json").is_file()
           assert (bp / "loot_tables/blocks/biome_grass.json").is_file()
           assert bm["dependencies"][-1]["uuid"] == rm["header"]["uuid"]
           assert len(list((bp / "dimensions").glob("*.json"))) == 5
-          for root in (bp, rp):
+          for root in (bp, rp, pp):
               for path in root.rglob("*.json"):
                   json.loads(path.read_text(encoding="utf-8"))
           block = json.loads((bp / "blocks/biome_grass.json").read_text())
@@ -39,26 +45,35 @@ jobs:
           assert block["minecraft:block"]["components"]["minecraft:loot"] == "loot_tables/blocks/biome_grass.json"
           atlas = json.loads((rp / "textures/terrain_texture.json").read_text())
           assert "bv_grass_top" in atlas["texture_data"] and "bv_grass_side" in atlas["texture_data"]
-          print("Both pack manifests, custom grass block, loot table, texture atlas, and JSON files validated.")
+          storage = json.loads((pp / "entities/ender_storage.json").read_text())
+          inv = storage["minecraft:entity"]["components"]["minecraft:inventory"]
+          assert inv["inventory_size"] == 27 and inv["private"] and inv["restrict_to_owner"]
+          print("BV-Core and Profiles manifests, entity storage, and JSON validated.")
           PY
           node --check BV-Core_BP/scripts/main.js
+          node --check BlemmVerse-Profiles_BP/scripts/main.js
 
-      - name: Package behavior pack
+      - name: Package BV-Core behavior pack
         run: |
           cd BV-Core_BP
           zip -qr ../BV-Core.mcpack .
 
-      - name: Package resource pack
+      - name: Package BV-Core resource pack
         run: |
           cd BV-Core_RP
           zip -qr ../BV-Core-Resources.mcpack .
 
-      - name: Package add-on
+      - name: Package BV-Core add-on
         run: |
           mkdir -p release
           cp BV-Core.mcpack BV-Core-Resources.mcpack release/
           cd release
           zip -q BV-Core.mcaddon BV-Core.mcpack BV-Core-Resources.mcpack
+
+      - name: Package BlemmVerse Profiles
+        run: |
+          cd BlemmVerse-Profiles_BP
+          zip -qr ../BlemmVerse-Profiles.mcpack .
 
       - name: Validate installable archives
         run: |
@@ -69,10 +84,13 @@ jobs:
               for name in addon.namelist():
                   with zipfile.ZipFile(io.BytesIO(addon.read(name))) as pack:
                       assert "manifest.json" in pack.namelist()
-          print("Behavior pack and resource pack are bundled in the add-on.")
+          with zipfile.ZipFile("BlemmVerse-Profiles.mcpack") as profiles:
+              assert "manifest.json" in profiles.namelist()
+              assert "scripts/main.js" in profiles.namelist()
+          print("BV-Core add-on and separate Profiles behavior pack are packaged.")
           PY
 
-      - name: Upload installable files
+      - name: Upload BV-Core installable files
         uses: actions/upload-artifact@v4
         with:
           name: BV-Core-release
@@ -80,4 +98,11 @@ jobs:
             release/BV-Core.mcaddon
             release/BV-Core.mcpack
             release/BV-Core-Resources.mcpack
+          if-no-files-found: error
+
+      - name: Upload Profiles installable file
+        uses: actions/upload-artifact@v4
+        with:
+          name: BlemmVerse-Profiles-release
+          path: BlemmVerse-Profiles.mcpack
           if-no-files-found: error
