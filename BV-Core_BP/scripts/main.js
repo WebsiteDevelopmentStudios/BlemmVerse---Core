@@ -929,9 +929,16 @@ function handle(player, action, args = []) {
   const slot = parseSlot(args[0]);
   if (action === "return") {
     try {
-      player.teleport(world.getDefaultSpawnLocation(), { dimension: world.getDimension("minecraft:overworld") });
-      tell(player, "Returned to the Overworld.");
-    } catch (e) { tell(player, "Could not return to the Overworld."); }
+      const spawn = world.getDefaultSpawnLocation();
+      const overworld = world.getDimension("minecraft:overworld");
+      // Teleport above the vanilla spawn column. Using the raw default spawn Y
+      // can place players inside the floor or below the terrain in some worlds.
+      player.teleport({ x: spawn.x, y: 100, z: spawn.z }, { dimension: overworld });
+      tell(player, "Returned to the vanilla Overworld.");
+    } catch (e) {
+      tell(player, "Could not return to the vanilla Overworld.");
+      bvLog(`[BV-Core] Return command failed: ${e}`);
+    }
     return;
   }
   if (action === "info") {
