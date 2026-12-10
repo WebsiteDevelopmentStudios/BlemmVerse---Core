@@ -142,7 +142,7 @@ function terrainHeight(x, z, type) {
 }
 function surfaceBlocks(biome) {
   if (biome === "desert" || biome.includes("badlands")) return { top: "minecraft:red_sand", soil: "minecraft:red_sandstone" };
-  if (biome.includes("snow") || biome === "ice_spikes" || biome === "grove" || biome.includes("frozen")) return { top: "minecraft:snow_block", soil: "minecraft:dirt" };
+  if (biome.includes("snow") || biome === "ice_spikes" || biome === "grove" || biome.includes("frozen")) return { top: "minecraft:grass_block", soil: "minecraft:dirt" };
   if (biome.includes("peak") || biome.includes("windswept")) return { top: "minecraft:stone", soil: "minecraft:stone" };
   if (biome === "swamp" || biome === "mangrove_swamp") return { top: "minecraft:mud", soil: "minecraft:dirt" };
   if (biome === "beach" || biome === "snowy_beach") return { top: biome === "snowy_beach" ? "minecraft:snow" : "minecraft:sand", soil: "minecraft:sand" };
@@ -222,10 +222,22 @@ function growTreeFromGenerator(entity) {
       "minecraft:moss_block"
     ].includes(ground.typeId)) return;
 
-    // Use Bedrock's built-in vanilla worldgen feature. This creates the real
-    // species-specific tree (including native trunk/canopy variation), not a
-    // hand-built approximation made from script-placed logs and leaves.
-    const placed = dimension.placeFeature(feature, location, false);
+    // Vanilla tree features validate against vanilla soil. Temporarily swap BV
+    // grass to vanilla grass for placement, then restore it if no tree replaces it.
+    const originalGroundType = ground.typeId;
+    const wasCustomGrass = originalGroundType.startsWith("blemmverse:grass_") || originalGroundType === "blemmverse:biome_grass";
+    if (wasCustomGrass) ground.setType("minecraft:grass_block");
+    let placed = false;
+    try {
+      placed = dimension.placeFeature(feature, location, false);
+    } finally {
+      if (wasCustomGrass) {
+        const afterGround = dimension.getBlock({ x: location.x, y: location.y - 1, z: location.z });
+        if (afterGround && afterGround.typeId === "minecraft:grass_block") {
+          afterGround.setType(originalGroundType);
+        }
+      }
+    }
     if (placed) bvLog(`[BV-Core] Tree placed: ${species} using ${feature} at ${location.x},${location.y},${location.z}`);
     else bvLog(`[BV-Core] Vanilla tree feature did not place: ${feature} at ${location.x},${location.y},${location.z}`);
   } catch (error) {
