@@ -37,29 +37,7 @@
       "minecraft:health": {
         "value": 1,
         "max": 1
-      },
-      "minecraft:interact": {
-        "interactions": [
-          {
-            "interact_text": "Open Ender Chest",
-            "on_interact": {
-              "filters": {
-                "all": [
-                  {
-                    "test": "is_family",
-                    "subject": "other",
-                    "value": "player"
-                  }
-                ]
-              },
-              "event": "bvp:interact"
-            }
-          }
-        ]
       }
-    },
-    "events": {
-      "bvp:interact": {}
     }
   }
 }
