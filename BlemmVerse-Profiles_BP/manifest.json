@@ -3,16 +3,36 @@
   "header": {
     "name": "BlemmVerse - Profiles",
     "description": "Separate inventory profiles and private player-owned storage for BV-Core dimensions.",
-    "uuid": "e51a90b2-7d44-4e8f-9c21-5a63d7b80f14",
-    "version": [0, 1, 0],
+    "uuid": "4f93547a-bd16-4f3a-b859-18360e744979",
+    "version": [0, 1, 1],
     "min_engine_version": [1, 26, 60]
   },
   "modules": [
-    { "type": "data", "uuid": "a8b2d1f4-6c30-4e95-8f71-2d9c5b0a3e64", "version": [0, 1, 0] },
-    { "type": "script", "language": "javascript", "uuid": "c4e7a1d9-2b65-4f30-8c92-6d1e5a7b3f08", "version": [0, 1, 0], "entry": "scripts/main.js" }
+    {
+      "type": "data",
+      "uuid": "e4221a7d-600a-4449-a901-2327daf26fc1",
+      "version": [0, 1, 1]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "f8beb341-1c8e-482a-a418-1fd53e971e36",
+      "version": [0, 1, 1],
+      "entry": "scripts/main.js"
+    }
   ],
   "dependencies": [
-    { "module_name": "@minecraft/server", "version": "2.1.0" },
-    { "module_name": "@minecraft/server-ui", "version": "2.0.0" }
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.1.0"
+    },
+    {
+      "module_name": "@minecraft/server-ui",
+      "version": "2.0.0"
+    },
+    {
+      "uuid": "9e097c07-727a-4213-8afb-8718ec51c6b7",
+      "version": [0, 1, 1]
+    }
   ]
 }
