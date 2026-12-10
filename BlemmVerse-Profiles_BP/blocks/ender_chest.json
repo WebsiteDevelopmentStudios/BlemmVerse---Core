@@ -33,7 +33,11 @@
       "minecraft:destructible_by_explosion": {
         "explosion_resistance": 1200
       },
-      "minecraft:loot": "loot_tables/blocks/ender_chest.json"
+      "minecraft:loot": "loot_tables/blocks/ender_chest.json",
+      "minecraft:inventory": {
+        "container_size": 27,
+        "private": false
+      }
     }
   }
 }

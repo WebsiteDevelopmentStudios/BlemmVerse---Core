@@ -2,18 +2,17 @@
 
 Separate behavior/resource pack pair for player inventory profiles across BV-Core's five custom dimensions.
 
-## Ender Chest replacement
+## Ender Chest
 
-- Placing a vanilla Ender Chest automatically swaps the placed block to `bvp:ender_chest`.
-- Interacting with the replacement opens the player's private 27-slot profile storage.
-- Storage is isolated by BV-Core profile group. Outside BV-Core dimensions, it uses a separate vanilla-world storage group.
+- Placing a vanilla Ender Chest automatically swaps it to the Profiles block.
+- The replacement has a native 27-slot block inventory, so interacting opens Minecraft's chest container screen instead of a scripted form.
 - Breaking the replacement drops a vanilla Ender Chest.
 - Previously placed vanilla Ender Chests are not retroactively converted; break and place them again.
 
 ## Commands
 
 - `/bvp:config` — admin configuration GUI.
-- `/bvp:enderchest` — open your private storage.
+- `/bvp:enderchest` — open the profile storage management form.
 
 Give administrators the tag with `/tag <player> add bv.admin`.
 
