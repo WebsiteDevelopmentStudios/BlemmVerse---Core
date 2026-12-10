@@ -551,6 +551,7 @@ function buildAndEnter(player, slot) {
   }
   BUILDING.add(slot);
   const seed = Number(world.getDynamicProperty(property(slot, "seed"))) || 0;
+  setConfig(slot, "seedLocked", true);
   ACTIVE_SEED = seed;
   tell(player, `Preparing ${config.name} (seed ${seed}). Generating the starting 100x100 area before you can play...`);
   try {
@@ -718,7 +719,7 @@ function handle(player, action, args = []) {
     const seed = Number(args[1]);
     if (!seedSlot || !Number.isSafeInteger(seed)) return tell(player, "Usage: /bv:seed <slot> <integer seed>");
     if (!getConfig(seedSlot).created) return tell(player, "Create that dimension slot first.");
-    if (world.getDynamicProperty(property(seedSlot, "surface:0:0")) === true || world.getDynamicProperty(property(seedSlot, "spawn")) !== undefined) {
+    if (world.getDynamicProperty(property(seedSlot, "seedLocked")) === true || world.getDynamicProperty(property(seedSlot, "spawn")) !== undefined) {
       return tell(player, "This dimension has already started generating. Its seed is locked.");
     }
     setConfig(seedSlot, "seed", seed);
