@@ -184,69 +184,50 @@ function placeTree(dimension, x, y, z, biome, seed) {
   }
 }
 
+const TREE_FEATURES = {
+  oak: "minecraft:oak_tree_feature",
+  birch: "minecraft:birch_tree_feature",
+  spruce: "minecraft:spruce_tree_feature",
+  jungle: "minecraft:jungle_tree_feature",
+  acacia: "minecraft:acacia_tree_feature",
+  dark_oak: "minecraft:dark_oak_tree_feature",
+  mangrove: "minecraft:mangrove_tree_feature",
+  cherry: "minecraft:cherry_tree_feature",
+  pale_oak: "minecraft:pale_oak_tree_feature"
+};
+
 function growTreeFromGenerator(entity) {
-  const id = entity.typeId;
-  const species = id.substring("blemmverse:treegen_".length);
-  const specs = {
-    oak:       {log:"minecraft:oak_log", leaves:"minecraft:oak_leaves", height:5, radius:2, canopy:3},
-    birch:     {log:"minecraft:birch_log", leaves:"minecraft:birch_leaves", height:6, radius:2, canopy:3},
-    spruce:    {log:"minecraft:spruce_log", leaves:"minecraft:spruce_leaves", height:8, radius:2, canopy:5},
-    jungle:    {log:"minecraft:jungle_log", leaves:"minecraft:jungle_leaves", height:10, radius:3, canopy:5},
-    acacia:    {log:"minecraft:acacia_log", leaves:"minecraft:acacia_leaves", height:6, radius:3, canopy:3},
-    dark_oak:  {log:"minecraft:dark_oak_log", leaves:"minecraft:dark_oak_leaves", height:7, radius:3, canopy:4, wide:true},
-    mangrove:  {log:"minecraft:mangrove_log", leaves:"minecraft:mangrove_leaves", height:7, radius:3, canopy:4},
-    cherry:    {log:"minecraft:cherry_log", leaves:"minecraft:cherry_leaves", height:7, radius:3, canopy:4},
-    pale_oak:  {log:"minecraft:pale_oak_log", leaves:"minecraft:pale_oak_leaves", height:8, radius:3, canopy:4, wide:true}
-  };
-  const spec = specs[species];
-  if (!spec) { entity.remove(); return; }
+  const prefix = "blemmverse:treegen_";
+  const species = entity.typeId.startsWith(prefix) ? entity.typeId.slice(prefix.length) : "";
+  const feature = TREE_FEATURES[species];
   const dimension = entity.dimension;
   const p = entity.location;
-  const x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z);
-  const seed = Math.floor(p.x * 31 + p.z * 17);
-  const set = (bx, by, bz, type) => {
-    try {
-      const block = dimension.getBlock({x:bx,y:by,z:bz});
-      if (block && (block.typeId === "minecraft:air" || block.typeId.includes("grass") || block.typeId.includes("flower") || block.typeId.includes("sapling"))) block.setType(type);
-    } catch {}
-  };
-  const trunkWidth = spec.wide ? 2 : 1;
-  const lean = species === "acacia" ? 2 : 0;
-  for (let dy=0; dy<spec.height; dy++) {
-    for (let tx=0; tx<trunkWidth; tx++) for (let tz=0; tz<trunkWidth; tz++) {
-      const offset = species === "acacia" && dy > 3 ? Math.floor((dy-3)/2) : 0;
-      set(x+tx+offset,y+dy,z+tz,spec.log);
-    }
+  const location = { x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) };
+
+  try {
+    if (!feature) return;
+    const ground = dimension.getBlock({ x: location.x, y: location.y - 1, z: location.z });
+    if (!ground || ![
+      "minecraft:grass_block", "minecraft:dirt", "minecraft:coarse_dirt",
+      "minecraft:podzol", "minecraft:rooted_dirt", "minecraft:mud",
+      "minecraft:moss_block"
+    ].includes(ground.typeId)) return;
+
+    // Use Bedrock's built-in vanilla worldgen feature. This creates the real
+    // species-specific tree (including native trunk/canopy variation), not a
+    // hand-built approximation made from script-placed logs and leaves.
+    const placed = dimension.placeFeature(feature, location, false);
+    if (!placed) console.warn(`[BV-Core] Vanilla tree feature did not place: ${feature} at ${location.x},${location.y},${location.z}`);
+  } catch (error) {
+    console.warn(`[BV-Core] Vanilla tree feature failed (${feature || species}): ${error}`);
+  } finally {
+    try { entity.remove(); } catch {}
   }
-  const topY = y + spec.height - 1;
-  const canopyRadius = spec.radius;
-  for (let dy=-1; dy<=spec.canopy; dy++) {
-    const layerRadius = dy < 1 ? canopyRadius : Math.max(1, canopyRadius - Math.ceil(dy/2));
-    for (let dx=-layerRadius; dx<=layerRadius; dx++) {
-      for (let dz=-layerRadius; dz<=layerRadius; dz++) {
-        const corner = Math.abs(dx)===layerRadius && Math.abs(dz)===layerRadius;
-        if (corner && hash2(x+dx,z+dz,seed+dy) < 0.52) continue;
-        if (species==="spruce" && Math.abs(dx)+Math.abs(dz)>layerRadius+1) continue;
-        set(x+dx,topY+dy,z+dz,spec.leaves);
-      }
-    }
-  }
-  if (species === "mangrove") {
-    for (const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1]]) {
-      for(let step=1;step<=2;step++) set(x+dx*step,y-step,z+dz*step,spec.log);
-    }
-  }
-  entity.remove();
 }
-world.afterEvents.entitySpawn.subscribe(({entity}) => {
+
+world.afterEvents.entitySpawn.subscribe(({ entity }) => {
   if (!entity || !entity.typeId.startsWith("blemmverse:treegen_")) return;
-  system.run(() => {
-    try { growTreeFromGenerator(entity); }
-    catch (error) {
-      console.warn(`[BV-Core] Tree generator ${entity.typeId} failed: ${error}`);
-      try { entity.remove(); } catch {}
-    }
-  });
+  system.run(() => growTreeFromGenerator(entity));
 });
 function oreAt(x, y, z) {
   const roll = hash2(x * 17 + y * 3, z * 19 - y * 5, 313);
@@ -409,17 +390,19 @@ function* generateSurfaceChunk(slot, cx, cz) {
         dimension.fillBlocks(
           new BlockVolume(
             { x: minX, y: BUILD_MIN_Y, z: minZ },
-            { x: minX + 15, y: -1, z: minZ + 15 }
+            { x: minX + 15, y: -9, z: minZ + 15 }
           ),
           "minecraft:deepslate"
         );
         dimension.fillBlocks(
           new BlockVolume(
-            { x: minX, y: 0, z: minZ },
+            { x: minX, y: -8, z: minZ },
             { x: minX + 15, y: 39, z: minZ + 15 }
           ),
           "minecraft:stone"
         );
+        // Bedrock thickens irregularly toward the bottom instead of forming
+        // one perfectly flat sheet. Y=-64 remains an unbroken safety floor.
         dimension.fillBlocks(
           new BlockVolume(
             { x: minX, y: BUILD_MIN_Y, z: minZ },
@@ -427,6 +410,24 @@ function* generateSurfaceChunk(slot, cx, cz) {
           ),
           "minecraft:bedrock"
         );
+        for (let x = minX; x < minX + 16; x++) {
+          for (let z = minZ; z < minZ + 16; z++) {
+            const transition = -8 + Math.floor(hash2(x, z, 4401) * 9);
+            for (let y = -8; y <= -1; y++) {
+              const block = dimension.getBlock({ x, y, z });
+              if (block) block.setType(y <= transition ? "minecraft:deepslate" : "minecraft:stone");
+            }
+            const bedrockRoll = hash2(x, z, 4402);
+            if (bedrockRoll > 0.78) {
+              const block = dimension.getBlock({ x, y: -63, z });
+              if (block) block.setType("minecraft:bedrock");
+            }
+            if (bedrockRoll > 0.94) {
+              const block = dimension.getBlock({ x, y: -62, z });
+              if (block) block.setType("minecraft:bedrock");
+            }
+          }
+        }
       }
       // Fill only the variable upper terrain per column.
       for (let y = 40; y < h - 3; y++) {
@@ -441,7 +442,12 @@ function* generateSurfaceChunk(slot, cx, cz) {
         if (waterPool && y >= h - 1) block.setType("minecraft:water");
         else if (y > h) block.setType(ocean || waterPool ? "minecraft:water" : "minecraft:air");
         else if (y === h) block.setType(lavaPool ? "minecraft:magma_block" : surface.top);
-        else block.setType(surface.soil);
+        else if (y >= h - 3) block.setType(surface.soil);
+        else if (y === h - 4) {
+          block.setType(hash2(x, z, 4403) > 0.48 ? "minecraft:stone" : surface.soil);
+        } else if (y === h - 5) {
+          block.setType(hash2(x, z, 4404) > 0.24 ? "minecraft:stone" : "minecraft:coarse_dirt");
+        } else block.setType("minecraft:stone");
       }
       if (lavaPool) {
         const lava = dimension.getBlock({x,y:h+1,z});
