@@ -185,15 +185,15 @@ function placeTree(dimension, x, y, z, biome, seed) {
 }
 
 const TREE_FEATURES = {
-  oak: "minecraft:oak_tree_feature",
-  birch: "minecraft:birch_tree_feature",
-  spruce: "minecraft:spruce_tree_feature",
-  jungle: "minecraft:jungle_tree_feature",
-  acacia: "minecraft:acacia_tree_feature",
-  dark_oak: "minecraft:dark_oak_tree_feature",
-  mangrove: "minecraft:mangrove_tree_feature",
-  cherry: "minecraft:cherry_tree_feature",
-  pale_oak: "minecraft:pale_oak_tree_feature"
+  oak: "minecraft:oak_tree",
+  birch: "minecraft:birch_tree",
+  spruce: "minecraft:spruce_tree",
+  jungle: "minecraft:jungle_tree",
+  acacia: "minecraft:acacia_tree",
+  dark_oak: "minecraft:dark_oak_tree",
+  mangrove: "minecraft:mangrove_tree",
+  cherry: "minecraft:cherry_tree",
+  pale_oak: "minecraft:pale_oak_tree"
 };
 
 function growTreeFromGenerator(entity) {
@@ -216,7 +216,7 @@ function growTreeFromGenerator(entity) {
     // Use Bedrock's built-in vanilla worldgen feature. This creates the real
     // species-specific tree (including native trunk/canopy variation), not a
     // hand-built approximation made from script-placed logs and leaves.
-    const placed = dimension.placeFeature(feature, location, false);
+    const placed = dimension.placeFeature(feature, location);
     if (!placed) console.warn(`[BV-Core] Vanilla tree feature did not place: ${feature} at ${location.x},${location.y},${location.z}`);
   } catch (error) {
     console.warn(`[BV-Core] Vanilla tree feature failed (${feature || species}): ${error}`);
