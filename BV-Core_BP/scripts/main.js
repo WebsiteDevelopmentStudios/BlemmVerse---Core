@@ -233,8 +233,9 @@ function* generateSurfaceChunk(slot, cx, cz) {
         const block = dimension.getBlock({ x, y, z });
         if (!block) return false;
         block.setType(y === BUILD_MIN_Y ? "minecraft:bedrock" : y <= 0 ? "minecraft:deepslate" : "minecraft:stone");
-        yield;
       }
+      // Yield once per column, not once per block, to keep generation moving.
+      yield;
       // Add soil and biome surface after the foundation exists.
       for (let y = Math.max(BUILD_MIN_Y + 1, h - 3); y <= topY; y++) {
         const block = dimension.getBlock({ x, y, z });
@@ -242,7 +243,6 @@ function* generateSurfaceChunk(slot, cx, cz) {
         if (y > h) block.setType(ocean ? "minecraft:water" : "minecraft:air");
         else if (y === h) block.setType(surface.top);
         else block.setType(surface.soil);
-        yield;
       }
       for (let y = topY + 1; y <= topY + 3; y++) {
         const block = dimension.getBlock({ x, y, z });
@@ -254,7 +254,7 @@ function* generateSurfaceChunk(slot, cx, cz) {
           const snow = dimension.getBlock({ x, y: h + 1, z });
           if (snow) snow.setType("minecraft:snow_layer");
         }
-        if (roll > 0.91) trees.push({ x, y: h + 1, z, biome, seed: 991 });
+        if (hash2(x, z, 992) < 0.22) trees.push({ x, y: h + 1, z, biome, seed: 991 });
         if (biome === "plains" && roll < 0.035) {
           const flower = dimension.getBlock({ x, y: h + 1, z });
           if (flower) flower.setType(roll < 0.012 ? "minecraft:poppy" : "minecraft:dandelion");
