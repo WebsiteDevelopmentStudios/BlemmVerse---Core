@@ -1,0 +1,18 @@
+{
+  "format_version": [
+    1,
+    1,
+    0
+  ],
+  "bvp:ender_chest": {
+    "sound": "stone",
+    "textures": {
+      "up": "bvp_ender_top",
+      "down": "bvp_ender_bottom",
+      "north": "bvp_ender_front",
+      "south": "bvp_ender_side",
+      "east": "bvp_ender_side",
+      "west": "bvp_ender_side"
+    }
+  }
+}
