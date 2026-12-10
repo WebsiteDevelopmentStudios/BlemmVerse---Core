@@ -98,22 +98,43 @@ function biomeAt(x, z) {
   return "plains";
 }
 
-function terrainHeight(x, z, type) {
-  const broad = (smoothNoise(x, z, 115, 3) - 0.5) * 34;
-  const hills = (smoothNoise(x, z, 34, 5) - 0.5) * 13;
-  const detail = (smoothNoise(x, z, 12, 7) - 0.5) * 4;
+function rawTerrainHeight(x, z, type) {
+  const broad = (smoothNoise(x, z, 190, 3) - 0.5) * 30;
+  const hills = (smoothNoise(x, z, 68, 5) - 0.5) * 15;
+  const detail = (smoothNoise(x, z, 22, 7) - 0.5) * 3;
   const biome = biomeAt(x, z);
-  if (type === "nether") return Math.max(38, Math.min(112, Math.floor(68 + broad * 0.5 + hills)));
-  if (type === "end") return Math.max(42, Math.min(100, Math.floor(66 + broad * 0.35 + hills * 0.6)));
+  if (type === "nether") return Math.max(38, Math.min(112, Math.floor(68 + broad * 0.45 + hills * 0.65)));
+  if (type === "end") return Math.max(42, Math.min(100, Math.floor(66 + broad * 0.35 + hills * 0.55)));
+
   let height = 68 + broad + hills + detail;
-  if (biome.includes("peak") || biome.includes("windswept")) height += 35 + smoothNoise(x, z, 38, 91) * 35;
-  if (biome.includes("badlands")) height += 8 + smoothNoise(x, z, 55, 92) * 18;
+  // Mountain uplift comes from a continuous noise field, not abrupt biome borders.
+  // This prevents the sheer walls produced when a mountain biome starts suddenly.
+  const mountainMass = smoothNoise(x, z, 310, 91);
+  const mountainPeak = smoothNoise(x, z, 105, 93);
+  const mountainStrength = Math.max(0, (mountainMass - 0.57) / 0.43);
+  height += mountainStrength * (18 + mountainPeak * 30);
+
+  if (biome.includes("badlands")) height += 5 + smoothNoise(x, z, 95, 92) * 12;
   if (biome.includes("desert")) height -= 3;
-  if (biome.includes("snow") || biome === "ice_spikes" || biome === "grove") height += 5;
-  if (biome === "swamp" || biome === "mangrove_swamp") height -= 8;
-  if (biome === "meadow" || biome === "cherry_grove") height += 7;
-  if (biome === "ocean" || smoothNoise(x, z, 250, 101) < 0.16) height = Math.min(height, 61);
-  return Math.max(42, Math.min(180, Math.floor(height)));
+  if (biome.includes("snow") || biome === "ice_spikes" || biome === "grove") height += 3;
+  if (biome === "swamp" || biome === "mangrove_swamp") height -= 6;
+  if (biome === "meadow" || biome === "cherry_grove") height += 4;
+  if (biome === "ocean" || smoothNoise(x, z, 290, 101) < 0.13) height = Math.min(height, 61);
+  return Math.max(42, Math.min(145, Math.floor(height)));
+}
+
+function terrainHeight(x, z, type) {
+  // Blend nearby height samples to soften slopes and remove chunk-edge cliffs.
+  const center = rawTerrainHeight(x, z, type) * 4;
+  const north = rawTerrainHeight(x, z - 4, type);
+  const south = rawTerrainHeight(x, z + 4, type);
+  const east = rawTerrainHeight(x + 4, z, type);
+  const west = rawTerrainHeight(x - 4, z, type);
+  const diagonal = rawTerrainHeight(x - 3, z - 3, type)
+    + rawTerrainHeight(x + 3, z - 3, type)
+    + rawTerrainHeight(x - 3, z + 3, type)
+    + rawTerrainHeight(x + 3, z + 3, type);
+  return Math.floor((center + north + south + east + west + diagonal) / 12);
 }
 function surfaceBlocks(biome) {
   if (biome === "desert" || biome.includes("badlands")) return { top: "minecraft:red_sand", soil: "minecraft:red_sandstone" };
