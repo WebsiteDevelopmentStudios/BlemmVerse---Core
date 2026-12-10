@@ -225,7 +225,8 @@ function growTreeFromGenerator(entity) {
     // species-specific tree (including native trunk/canopy variation), not a
     // hand-built approximation made from script-placed logs and leaves.
     const placed = dimension.placeFeature(feature, location, false);
-    if (!placed) bvLog(`[BV-Core] Vanilla tree feature did not place: ${feature} at ${location.x},${location.y},${location.z}`);
+    if (placed) bvLog(`[BV-Core] Tree placed: ${species} using ${feature} at ${location.x},${location.y},${location.z}`);
+    else bvLog(`[BV-Core] Vanilla tree feature did not place: ${feature} at ${location.x},${location.y},${location.z}`);
   } catch (error) {
     bvLog(`[BV-Core] Vanilla tree feature failed (${feature || species}): ${error}`);
   } finally {
@@ -235,6 +236,7 @@ function growTreeFromGenerator(entity) {
 
 world.afterEvents.entitySpawn.subscribe(({ entity }) => {
   if (!entity || !entity.typeId.startsWith("blemmverse:treegen_")) return;
+  bvLog(`[BV-Core] Tree generator entity detected: ${entity.typeId}`);
   system.run(() => growTreeFromGenerator(entity));
 });
 function oreAt(x, y, z) {
