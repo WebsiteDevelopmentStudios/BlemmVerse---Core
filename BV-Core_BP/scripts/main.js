@@ -139,8 +139,8 @@ function surfaceBlocks(biome) {
   if (biome === "swamp" || biome === "mangrove_swamp") return { top: "minecraft:mud", soil: "minecraft:dirt" };
   if (biome === "beach" || biome === "snowy_beach") return { top: biome === "snowy_beach" ? "minecraft:snow" : "minecraft:sand", soil: "minecraft:sand" };
   if (biome === "stony_shore") return { top: "minecraft:gravel", soil: "minecraft:stone" };
-  if (biome === "savanna" || biome === "savanna_plateau") return { top: "minecraft:grass_block", soil: "minecraft:dirt" };
-  return { top: "minecraft:grass_block", soil: "minecraft:dirt" };
+  if (biome === "savanna" || biome === "savanna_plateau") return { top: "blemmverse:biome_grass", soil: "minecraft:dirt" };
+  return { top: "blemmverse:biome_grass", soil: "minecraft:dirt" };
 }
 
 const TREEGEN_IDS = {
@@ -174,7 +174,7 @@ function placeTree(dimension, x, y, z, biome, seed) {
   const ground = dimension.getBlock({x,y:y-1,z});
   const base = dimension.getBlock({x,y,z});
   if (!ground || !base || base.typeId !== "minecraft:air") return;
-  if (!["minecraft:grass_block","minecraft:dirt","minecraft:podzol","minecraft:mud"].includes(ground.typeId)) return;
+  if (!["blemmverse:biome_grass","minecraft:dirt","minecraft:podzol","minecraft:mud"].includes(ground.typeId)) return;
   try {
     // These registered helper entities are summonable for testing/admin use too:
     // /summon blemmverse:treegen_oak ~ ~ ~
@@ -208,7 +208,7 @@ function growTreeFromGenerator(entity) {
     if (!feature) return;
     const ground = dimension.getBlock({ x: location.x, y: location.y - 1, z: location.z });
     if (!ground || ![
-      "minecraft:grass_block", "minecraft:dirt", "minecraft:coarse_dirt",
+      "blemmverse:biome_grass", "minecraft:dirt", "minecraft:coarse_dirt",
       "minecraft:podzol", "minecraft:rooted_dirt", "minecraft:mud",
       "minecraft:moss_block"
     ].includes(ground.typeId)) return;
