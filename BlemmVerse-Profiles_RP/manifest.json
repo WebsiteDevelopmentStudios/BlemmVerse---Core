@@ -1,0 +1,29 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "BlemmVerse - Profiles Resources",
+    "description": "Resource pack for the BlemmVerse Profiles Ender Chest replacement.",
+    "uuid": "74e8a0cf-65d3-4a12-a7c4-97e0e8c8bfe2",
+    "version": [
+      0,
+      1,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      26,
+      60
+    ]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "f1b9e7e4-2c64-4c73-8f29-3b48a4ce7f11",
+      "version": [
+        0,
+        1,
+        0
+      ]
+    }
+  ]
+}

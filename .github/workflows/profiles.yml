@@ -26,25 +26,29 @@ jobs:
           assert manifest["header"]["name"] == "BlemmVerse - Profiles"
           assert manifest["header"]["min_engine_version"] == [1, 26, 60]
           assert (root / "scripts/main.js").is_file()
-          entity_path = root / "entities/ender_storage.json"
-          assert entity_path.is_file()
-          for path in root.rglob("*.json"):
-              json.loads(path.read_text(encoding="utf-8"))
-          entity = json.loads(entity_path.read_text(encoding="utf-8"))["minecraft:entity"]
-          description = entity["description"]
-          inventory = entity["components"]["minecraft:inventory"]
-          assert description["identifier"] == "bvp:ender_storage"
-          assert description["is_summonable"] is True
-          assert inventory["inventory_size"] == 27
-          assert inventory["container_type"] == "inventory"
-          print("BlemmVerse Profiles files and custom storage entity validated.")
+          block_path = root / "blocks/ender_chest.json"
+          loot_path = root / "loot_tables/blocks/ender_chest.json"
+          rp = Path("BlemmVerse-Profiles_RP")
+          rp_manifest = json.loads((rp / "manifest.json").read_text(encoding="utf-8"))
+          assert block_path.is_file() and loot_path.is_file()
+          assert rp_manifest["header"]["uuid"] == "74e8a0cf-65d3-4a12-a7c4-97e0e8c8bfe2"
+          for pack in (root, rp):
+              for path in pack.rglob("*.json"):
+                  json.loads(path.read_text(encoding="utf-8"))
+          block = json.loads(block_path.read_text(encoding="utf-8"))["minecraft:block"]
+          assert block["description"]["identifier"] == "bvp:ender_chest"
+          print("BlemmVerse Profiles BP/RP files validated.")
           PY
           node --check BlemmVerse-Profiles_BP/scripts/main.js
 
       - name: Package Profiles pack
         run: |
           cd BlemmVerse-Profiles_BP
-          zip -qr ../BlemmVerse-Profiles.mcpack .
+          zip -qr ../BlemmVerse-Profiles_BP.mcpack .
+          cd ../BlemmVerse-Profiles_RP
+          zip -qr ../BlemmVerse-Profiles_RP.mcpack .
+          cd ..
+          zip -q BlemmVerse-Profiles.mcaddon BlemmVerse-Profiles_BP.mcpack BlemmVerse-Profiles_RP.mcpack
 
       - name: Validate installable archive
         run: |
@@ -53,13 +57,19 @@ jobs:
           with zipfile.ZipFile("BlemmVerse-Profiles.mcpack") as pack:
               assert "manifest.json" in pack.namelist()
               assert "scripts/main.js" in pack.namelist()
-              assert "entities/ender_storage.json" in pack.namelist()
-          print("BlemmVerse-Profiles.mcpack is ready.")
+              assert "blocks/ender_chest.json" in pack.namelist()
+          with zipfile.ZipFile("BlemmVerse-Profiles.mcaddon") as addon:
+              assert "BlemmVerse-Profiles_BP.mcpack" in addon.namelist()
+              assert "BlemmVerse-Profiles_RP.mcpack" in addon.namelist()
+          print("BlemmVerse-Profiles.mcaddon is ready.")
           PY
 
       - name: Upload Profiles pack
         uses: actions/upload-artifact@v4
         with:
           name: BlemmVerse-Profiles-release
-          path: BlemmVerse-Profiles.mcpack
+          path: |
+            BlemmVerse-Profiles.mcaddon
+            BlemmVerse-Profiles_BP.mcpack
+            BlemmVerse-Profiles_RP.mcpack
           if-no-files-found: error

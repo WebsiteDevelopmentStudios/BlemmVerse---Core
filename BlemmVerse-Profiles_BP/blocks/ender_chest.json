@@ -1,0 +1,41 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:block": {
+    "description": {
+      "identifier": "bvp:ender_chest",
+      "menu_category": {
+        "category": "construction"
+      }
+    },
+    "components": {
+      "minecraft:geometry": "minecraft:geometry.full_block",
+      "minecraft:material_instances": {
+        "*": {
+          "texture": "bvp_ender_side",
+          "render_method": "opaque"
+        },
+        "up": {
+          "texture": "bvp_ender_top",
+          "render_method": "opaque"
+        },
+        "down": {
+          "texture": "bvp_ender_bottom",
+          "render_method": "opaque"
+        },
+        "north": {
+          "texture": "bvp_ender_front",
+          "render_method": "opaque"
+        }
+      },
+      "minecraft:destructible_by_mining": {
+        "seconds_to_destroy": 22.5
+      },
+      "minecraft:destructible_by_explosion": {
+        "explosion_resistance": 1200
+      },
+      "minecraft:loot": "loot_tables/blocks/ender_chest.json",
+      "minecraft:collision_box": {},
+      "minecraft:selection_box": {}
+    }
+  }
+}

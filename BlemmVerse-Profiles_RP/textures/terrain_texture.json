@@ -1,0 +1,20 @@
+{
+  "resource_pack_name": "blemmverse_profiles_resources",
+  "texture_name": "atlas.terrain",
+  "padding": 8,
+  "num_mip_levels": 4,
+  "texture_data": {
+    "bvp_ender_front": {
+      "textures": "textures/blocks/ender_chest_front"
+    },
+    "bvp_ender_side": {
+      "textures": "textures/blocks/ender_chest_side"
+    },
+    "bvp_ender_top": {
+      "textures": "textures/blocks/ender_chest_top"
+    },
+    "bvp_ender_bottom": {
+      "textures": "textures/blocks/ender_chest_side"
+    }
+  }
+}

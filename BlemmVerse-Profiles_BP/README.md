@@ -1,26 +1,22 @@
 # BlemmVerse - Profiles
 
-Separate behavior pack for player inventory profiles across BV-Core's five custom dimensions.
+Separate behavior/resource pack pair for player inventory profiles across BV-Core's five custom dimensions.
 
-## Current prototype
+## Ender Chest replacement
 
-- Separate pack; BV-Core files are not modified.
-- `/bvp:config` is restricted to players with the `bv.admin` tag.
-- Configuration includes master enable, main inventory, armor, offhand, XP, private Ender Chest storage, and a sharing-group assignment for each of the five BV-Core slots.
-- A player-owned storage entity is defined with a 27-slot inventory, `private`, and `restrict_to_owner` enabled. It is non-pushable, non-colliding, damage-protected, and scaled down.
-- Vanilla Overworld, Nether, and End are excluded from BV-Core slot grouping.
+- Placing a vanilla Ender Chest automatically swaps the placed block to `bvp:ender_chest`.
+- Interacting with the replacement opens the player's private 27-slot profile storage.
+- Storage is isolated by BV-Core profile group. Outside BV-Core dimensions, it uses a separate vanilla-world storage group.
+- Breaking the replacement drops a vanilla Ender Chest.
+- Previously placed vanilla Ender Chests are not retroactively converted; break and place them again.
 
 ## Commands
 
 - `/bvp:config` — admin configuration GUI.
-- `/bvp:enderchest` — create or retrieve the player's private storage entity.
+- `/bvp:enderchest` — open your private storage.
 
 Give administrators the tag with `/tag <player> add bv.admin`.
 
-## Engine/API requirement
+## Install
 
-This prototype requires Bedrock 1.26.60+ because the entity inventory privacy fields are only available in that schema generation. It uses stable `@minecraft/server` 2.1.0 and `@minecraft/server-ui` 2.0.0; no beta APIs are declared.
-
-## Not complete yet
-
-This is the first implementation milestone, not a finished release. Automatic profile inventory swapping, the custom `bvp:enderchest` block, and end-to-end multiplayer/Realms validation remain to be implemented. The entity inventory privacy settings provide the owner-restricted foundation, but the complete player-facing chest interaction still needs in-world verification.
+Import the generated `BlemmVerse-Profiles.mcaddon` so both the behavior and resource packs are installed. Enable both packs in the world. BV-Core remains a separate add-on.
