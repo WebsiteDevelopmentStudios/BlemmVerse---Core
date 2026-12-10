@@ -1,7 +1,7 @@
 import {
   world, system, CommandPermissionLevel, CustomCommandStatus, EquipmentSlot, ItemStack
 } from "@minecraft/server";
-import { ModalFormData, ActionFormData } from "@minecraft/server-ui";
+import { ModalFormData } from "@minecraft/server-ui";
 
 const PREFIX = "§8[§dBlemmVerse Profiles§8] §r";
 const SETTINGS_KEY = "bvp:settings";
@@ -81,43 +81,33 @@ function writeEnderStorage(p,group,slots){
   try{p.setDynamicProperty(storageProperty(p,group),JSON.stringify(slots));return true}
   catch(e){console.warn("[BVP] Ender Chest save failed: "+e);say(p,"Storage could not be saved. Remove items with very long names or lore and try again.");return false}
 }
-async function openEnderChest(p){
+function enderOwnerTag(p,group){
+  const owner=String(p.name).toLowerCase().replace(/[^a-z0-9_]/g,"_").slice(0,24);
+  return "bvp_"+owner+"_"+String(group).replace(/[^a-z0-9_]/g,"_");
+}
+function prepareEnderChest(p,location){
   const s=settings();
   let state=active.get(p.id);
-  if(!s.enderChest)return say(p,"Ender Chest storage is disabled in /bvp:config.");
   if(!state){switchProfile(p);state=active.get(p.id);}
+  if(!s.enderChest)return say(p,"Ender Chest storage is disabled in /bvp:config.");
   const group=state&&state.group>=0?state.group:"vanilla";
-  const slots=readEnderStorage(p,group);
-  const filled=slots.map((item,i)=>item?("Slot "+(i+1)+": "+item.typeId+" x"+item.amount):null).filter(Boolean);
-  const form=new ActionFormData().title("BlemmVerse Ender Chest")
-    .body("Profile storage - "+filled.length+"/27 occupied\n\n"+(filled.join("\n")||"Your Ender Chest is empty."))
-    .button("Deposit held item").button("Withdraw item").button("Close");
+  const ownerTag=enderOwnerTag(p,group);
+  const dim=p.dimension;
+  const center={x:location.x+0.5,y:location.y+0.5,z:location.z+0.5};
+  const dx=p.location.x-center.x,dz=p.location.z-center.z,len=Math.hypot(dx,dz)||1;
+  const pos={x:center.x+dx/len*0.85,y:center.y-0.15,z:center.z+dz/len*0.85};
   try{
-    const result=await form.show(p);if(result.canceled)return;
-    if(result.selection===0){
-      const inv=getContainer(p),slot=p.selectedSlotIndex,item=inv?.getItem(slot);
-      if(!item)return say(p,"Hold an item in your selected hotbar slot first.");
-      const empty=slots.findIndex(x=>!x);
-      if(empty<0)return say(p,"Your Ender Chest is full.");
-      slots[empty]=encodeItem(item);
-      if(!writeEnderStorage(p,group,slots))return;
-      inv.setItem(slot);
-      say(p,"Stored "+item.typeId+" x"+item.amount+" in slot "+(empty+1)+".");
-    }else if(result.selection===1){
-      const choices=slots.map((x,i)=>x?("Slot "+(i+1)+" - "+x.typeId+" x"+x.amount):null).filter(Boolean);
-      const indexes=slots.map((x,i)=>x?i:-1).filter(i=>i>=0);
-      if(!indexes.length)return say(p,"Your Ender Chest is empty.");
-      const pick=await new ModalFormData().title("Withdraw item").dropdown("Choose a storage slot",choices).show(p);
-      if(pick.canceled||!pick.formValues)return;
-      const index=indexes[Number(pick.formValues[0])],item=decodeItem(slots[index]);
-      if(!item)return say(p,"That stored item could not be recreated.");
-      slots[index]=null;
-      if(!writeEnderStorage(p,group,slots))return;
-      const leftover=getContainer(p)?.addItem(item);
-      if(leftover){slots[index]=encodeItem(leftover);writeEnderStorage(p,group,slots);say(p,"Your inventory is full. The remaining items stayed in storage.");}
-      else say(p,"Item withdrawn.");
-    }
-  }catch(e){say(p,"Could not open Ender Chest.");console.warn("[BVP] Ender Chest UI: "+e)}
+    let storage=dim.getEntities({type:"bvp:ender_storage",tags:[ownerTag]})[0];
+    if(!storage){
+      storage=dim.spawnEntity("bvp:ender_storage",pos);
+      storage.addTag(ownerTag);
+      storage.nameTag="Ender Chest";
+      const container=storage.getComponent("minecraft:inventory")?.container;
+      const saved=readEnderStorage(p,group);
+      if(container)for(let i=0;i<27;i++){const item=decodeItem(saved[i]);if(item)container.setItem(i,item);}
+    }else storage.teleport(pos);
+    say(p,"Ender Chest ready. Right-click the chest again to open its inventory.");
+  }catch(e){say(p,"Could not prepare Ender Chest storage.");console.warn("[BVP] Ender Chest entity setup failed: "+e)}
 }
 
 function register(registry,name,description,handler){

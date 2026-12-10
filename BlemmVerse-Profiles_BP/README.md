@@ -4,14 +4,15 @@ Separate behavior/resource pack pair for player inventory profiles across BV-Cor
 
 ## Ender Chest
 
-- Placing a vanilla Ender Chest automatically swaps it to the Profiles block.
-- Interacting opens the profile storage interface.
-- The attempted native inventory component was removed because it is not supported on this custom block definition.
-- Breaking the replacement drops a vanilla Ender Chest.
+- Place and interact with the Profiles Ender Chest block.
+- First interaction positions your private inventory entity in front of the block.
+- Right-click the entity again to open Minecraft's native 27-slot chest container screen.
+- The entity inventory is private to its owner through script-side interaction checks.
+- Each player and profile group gets a separate entity-backed inventory.
 
 ## Commands
 
 - `/bvp:config` — admin configuration GUI.
-- `/bvp:enderchest` — open your profile storage.
+- `/bvp:enderchest` — prepare your Ender Chest in front of you; right-click the invisible chest entity to open it.
 
 Give administrators the tag with `/tag <player> add bv.admin`.
