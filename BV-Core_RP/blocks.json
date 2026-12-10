@@ -10,5 +10,152 @@
       "up": "bv_grass_top",
       "side": "bv_grass_side"
     }
+  },
+  "blemmverse:grass_plains": {
+    "sound": "grass",
+    "textures": {
+      "up": "bv_grass_top",
+      "side": "bv_grass_side"
+    }
+  },
+  "blemmverse:grass_forest": {
+    "sound": "grass",
+    "textures": {
+      "up": "bv_grass_top",
+      "side": "bv_grass_side"
+    }
+  },
+  "blemmverse:grass_savanna": {
+    "sound": "grass",
+    "textures": {
+      "up": "bv_grass_top",
+      "side": "bv_grass_side"
+    }
+  },
+  "blemmverse:grass_jungle": {
+    "sound": "grass",
+    "textures": {
+      "up": "bv_grass_top",
+      "side": "bv_grass_side"
+    }
+  },
+  "blemmverse:grass_taiga": {
+    "sound": "grass",
+    "textures": {
+      "up": "bv_grass_top",
+      "side": "bv_grass_side"
+    }
+  },
+  "blemmverse:grass_snowy": {
+    "sound": "grass",
+    "textures": {
+      "up": "bv_grass_top",
+      "side": "bv_grass_side"
+    }
+  },
+  "blemmverse:grass_blend_plains_forest": {
+    "sound": "grass",
+    "textures": {
+      "up": "bv_grass_top",
+      "side": "bv_grass_side"
+    }
+  },
+  "blemmverse:grass_blend_plains_savanna": {
+    "sound": "grass",
+    "textures": {
+      "up": "bv_grass_top",
+      "side": "bv_grass_side"
+    }
+  },
+  "blemmverse:grass_blend_plains_jungle": {
+    "sound": "grass",
+    "textures": {
+      "up": "bv_grass_top",
+      "side": "bv_grass_side"
+    }
+  },
+  "blemmverse:grass_blend_plains_taiga": {
+    "sound": "grass",
+    "textures": {
+      "up": "bv_grass_top",
+      "side": "bv_grass_side"
+    }
+  },
+  "blemmverse:grass_blend_plains_snowy": {
+    "sound": "grass",
+    "textures": {
+      "up": "bv_grass_top",
+      "side": "bv_grass_side"
+    }
+  },
+  "blemmverse:grass_blend_forest_savanna": {
+    "sound": "grass",
+    "textures": {
+      "up": "bv_grass_top",
+      "side": "bv_grass_side"
+    }
+  },
+  "blemmverse:grass_blend_forest_jungle": {
+    "sound": "grass",
+    "textures": {
+      "up": "bv_grass_top",
+      "side": "bv_grass_side"
+    }
+  },
+  "blemmverse:grass_blend_forest_taiga": {
+    "sound": "grass",
+    "textures": {
+      "up": "bv_grass_top",
+      "side": "bv_grass_side"
+    }
+  },
+  "blemmverse:grass_blend_forest_snowy": {
+    "sound": "grass",
+    "textures": {
+      "up": "bv_grass_top",
+      "side": "bv_grass_side"
+    }
+  },
+  "blemmverse:grass_blend_savanna_jungle": {
+    "sound": "grass",
+    "textures": {
+      "up": "bv_grass_top",
+      "side": "bv_grass_side"
+    }
+  },
+  "blemmverse:grass_blend_savanna_taiga": {
+    "sound": "grass",
+    "textures": {
+      "up": "bv_grass_top",
+      "side": "bv_grass_side"
+    }
+  },
+  "blemmverse:grass_blend_savanna_snowy": {
+    "sound": "grass",
+    "textures": {
+      "up": "bv_grass_top",
+      "side": "bv_grass_side"
+    }
+  },
+  "blemmverse:grass_blend_jungle_taiga": {
+    "sound": "grass",
+    "textures": {
+      "up": "bv_grass_top",
+      "side": "bv_grass_side"
+    }
+  },
+  "blemmverse:grass_blend_jungle_snowy": {
+    "sound": "grass",
+    "textures": {
+      "up": "bv_grass_top",
+      "side": "bv_grass_side"
+    }
+  },
+  "blemmverse:grass_blend_taiga_snowy": {
+    "sound": "grass",
+    "textures": {
+      "up": "bv_grass_top",
+      "side": "bv_grass_side"
+    }
   }
 }

@@ -9,9 +9,6 @@
     },
     "bv_grass_side": {
       "textures": "textures/blocks/bv_grass_side"
-    },
-    "bv_grass": {
-      "textures": "textures/blocks/bv_grass_top"
     }
   }
 }
