@@ -3,7 +3,18 @@
   "minecraft:client_entity": {
     "description": {
       "identifier": "blemmverse:treegen_mangrove",
-      "render_controllers": []
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/creeper/creeper"
+      },
+      "geometry": {
+        "default": "geometry.bv_treegen"
+      },
+      "render_controllers": [
+        "controller.render.bv_treegen"
+      ]
     }
   }
 }
