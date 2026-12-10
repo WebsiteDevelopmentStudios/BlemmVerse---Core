@@ -26,18 +26,22 @@ jobs:
           assert manifest["header"]["name"] == "BlemmVerse - Profiles"
           assert manifest["header"]["min_engine_version"] == [1, 26, 60]
           assert (root / "scripts/main.js").is_file()
-          assert (root / "entities/ender_storage.json").is_file()
+          entity_path = root / "entities/ender_storage.json"
+          assert entity_path.is_file()
           for path in root.rglob("*.json"):
               json.loads(path.read_text(encoding="utf-8"))
-          entity = json.loads((root / "entities/ender_storage.json").read_text(encoding="utf-8"))
-          inventory = entity["minecraft:entity"]["components"]["minecraft:inventory"]
+          entity = json.loads(entity_path.read_text(encoding="utf-8"))["minecraft:entity"]
+          description = entity["description"]
+          inventory = entity["components"]["minecraft:inventory"]
+          assert description["identifier"] == "bvp:ender_storage"
+          assert description["is_summonable"] is True
           assert inventory["inventory_size"] == 27
-          assert entity["minecraft:entity"]["description"]["identifier"] == "bvp:ender_storage"
-          print("BlemmVerse Profiles files and JSON validated.")
+          assert inventory["container_type"] == "inventory"
+          print("BlemmVerse Profiles files and custom storage entity validated.")
           PY
           node --check BlemmVerse-Profiles_BP/scripts/main.js
 
-      - name: Package BlemmVerse Profiles
+      - name: Package Profiles pack
         run: |
           cd BlemmVerse-Profiles_BP
           zip -qr ../BlemmVerse-Profiles.mcpack .
@@ -49,6 +53,7 @@ jobs:
           with zipfile.ZipFile("BlemmVerse-Profiles.mcpack") as pack:
               assert "manifest.json" in pack.namelist()
               assert "scripts/main.js" in pack.namelist()
+              assert "entities/ender_storage.json" in pack.namelist()
           print("BlemmVerse-Profiles.mcpack is ready.")
           PY
 
