@@ -498,6 +498,8 @@ function* generateSurfaceChunk(slot, cx, cz) {
 // opening. Only air is filled, so player builds and already-generated terrain survive.
 const FRONTIER_QUEUE = [];
 const FRONTIER_PENDING = new Set();
+const MINED_AIR = new Set();
+const MINED_AIR_ORDER = [];
 let frontierWorkerRunning = false;
 
 function frontierKey(dimensionId, x, y, z) {
@@ -511,9 +513,22 @@ function queueMiningFrontier(player, brokenBlock) {
   const p = brokenBlock.location;
   const cx = Math.floor(p.x), cy = Math.floor(p.y), cz = Math.floor(p.z);
   const key = frontierKey(dimensionId, cx, cy, cz);
+
+  // Remember every player-mined air block so later frontier passes never
+  // refill an existing tunnel or shaft.
+  if (!MINED_AIR.has(key)) {
+    MINED_AIR.add(key);
+    MINED_AIR_ORDER.push(key);
+    if (MINED_AIR_ORDER.length > 30000) {
+      const expired = MINED_AIR_ORDER.shift();
+      MINED_AIR.delete(expired);
+    }
+  }
+
   if (FRONTIER_PENDING.has(key)) return;
   FRONTIER_PENDING.add(key);
-  FRONTIER_QUEUE.push({ slot, x: cx, y: cy, z: cz, key });
+  const playerLocation = { x: player.location.x, y: player.location.y, z: player.location.z };
+  FRONTIER_QUEUE.push({ slot, x: cx, y: cy, z: cz, key, playerLocation });
   startFrontierWorker();
 }
 
@@ -532,6 +547,21 @@ function* generateMiningFrontier(task) {
       const surfaceY = terrainHeight(x, z, getConfig(task.slot).type);
       for (let y = minY; y <= Math.min(maxY, surfaceY - 4); y++) {
         if (x === task.x && y === task.y && z === task.z) continue;
+
+        // Never refill a block a player has mined, even if a later frontier
+        // overlaps the same tunnel.
+        const minedKey = frontierKey(dimension.id, x, y, z);
+        if (MINED_AIR.has(minedKey)) continue;
+
+        // Keep the player's current vertical escape/mining shaft open all the
+        // way toward the surface, plus the two blocks occupied by their body.
+        const playerX = Math.floor(task.playerLocation.x);
+        const playerY = Math.floor(task.playerLocation.y);
+        const playerZ = Math.floor(task.playerLocation.z);
+        if (x === playerX && z === playerZ && y >= playerY && y <= surfaceY) continue;
+        if (Math.abs(x - playerX) <= 1 && Math.abs(z - playerZ) <= 1 &&
+            (y === playerY || y === playerY + 1)) continue;
+
         let block;
         try { block = dimension.getBlock({ x, y, z }); } catch { return false; }
         if (!block || block.typeId !== "minecraft:air") continue;
