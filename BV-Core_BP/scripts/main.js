@@ -407,7 +407,7 @@ function* generateSurfaceChunk(slot, cx, cz) {
         if (!block) return false;
         if (waterPool && y >= h - 1) block.setType("minecraft:water");
         else if (y > h) block.setType(ocean || waterPool ? "minecraft:water" : "minecraft:air");
-        else if (y === h) block.setType(lavaPool ? "minecraft:magma_block" : surface.top);
+        else if (y === h) block.setType(lavaPool ? "minecraft:magma" : surface.top);
         else if (y >= h - 3) block.setType(surface.soil);
         else if (y === h - 4) {
           block.setType(hash2(x, z, 4403) > 0.48 ? "minecraft:stone" : surface.soil);
@@ -459,10 +459,10 @@ function* generateSurfaceChunk(slot, cx, cz) {
           const snow = dimension.getBlock({ x, y: h + 1, z });
           if (snow) snow.setType("minecraft:snow_layer");
         }
-        // One deterministic tree candidate per 12x12 world grid cell; prevents touching trunks.
-        const cellX = Math.floor(x / 12), cellZ = Math.floor(z / 12);
-        const candidateX = cellX * 12 + 2 + Math.floor(hash2(cellX, cellZ, 992) * 8);
-        const candidateZ = cellZ * 12 + 2 + Math.floor(hash2(cellX, cellZ, 993) * 8);
+        // One deterministic tree candidate per 8x8 grid cell; candidate trunks are at least 5 blocks apart.
+        const cellX = Math.floor(x / 8), cellZ = Math.floor(z / 8);
+        const candidateX = cellX * 8 + 2 + Math.floor(hash2(cellX, cellZ, 992) * 4);
+        const candidateZ = cellZ * 8 + 2 + Math.floor(hash2(cellX, cellZ, 993) * 4);
         if (x === candidateX && z === candidateZ) trees.push({ x, y: h + 1, z, biome, seed: 991 });
         if ((biome === "plains" || biome === "sunflower_plains" || biome === "flower_forest") && roll < 0.045) {
           const flower = dimension.getBlock({ x, y: h + 1, z });
