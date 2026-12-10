@@ -106,29 +106,58 @@ function surfaceBlocks(biome) {
 }
 function placeTree(dimension, x, y, z, biome, seed) {
   const roll = hash2(x, z, seed);
-  if (biome === "plains" && roll < 0.985) return;
   if (biome === "desert" || biome === "mountains") return;
-  if (biome === "savanna" && roll < 0.955) return;
-  if (biome === "forest" && roll < 0.82) return;
-  if (biome === "birch" && roll < 0.84) return;
-  if (biome === "jungle" && roll < 0.78) return;
-  if (biome === "snow" && roll < 0.86) return;
-  const jungle = biome === "jungle";
-  const height = jungle ? 7 + Math.floor(roll * 4) : biome === "snow" ? 5 : 4 + Math.floor(roll * 3);
-  const trunk = biome === "birch" ? "minecraft:birch_log" : biome === "jungle" ? "minecraft:jungle_log" : biome === "savanna" ? "minecraft:acacia_log" : biome === "snow" ? "minecraft:spruce_log" : "minecraft:oak_log";
-  const leaves = biome === "birch" ? "minecraft:birch_leaves" : biome === "jungle" ? "minecraft:jungle_leaves" : biome === "savanna" ? "minecraft:acacia_leaves" : biome === "snow" ? "minecraft:spruce_leaves" : "minecraft:oak_leaves";
-  for (let dy = 0; dy < height; dy++) {
-    const block = dimension.getBlock({ x, y: y + dy, z });
+  const chance = biome === "plains" ? 0.012 : biome === "savanna" ? 0.045 : biome === "forest" ? 0.24 : biome === "birch" ? 0.20 : biome === "jungle" ? 0.30 : 0.16;
+  if (roll > chance) return;
+
+  // Choose several tree forms per biome so a forest is not a repeated stamp.
+  let species;
+  if (biome === "birch") species = roll < chance * 0.45 ? "birch" : "tall_birch";
+  else if (biome === "snow") species = roll < chance * 0.55 ? "spruce" : "pine";
+  else if (biome === "jungle") species = roll < chance * 0.45 ? "jungle" : "large_jungle";
+  else if (biome === "savanna") species = "acacia";
+  else species = roll < chance * 0.28 ? "dark_oak" : roll < chance * 0.58 ? "birch" : "oak";
+
+  const specs = {
+    oak: ["minecraft:oak_sapling", "minecraft:oak_log", "minecraft:oak_leaves", 4, 6, 2],
+    birch: ["minecraft:birch_sapling", "minecraft:birch_log", "minecraft:birch_leaves", 5, 7, 2],
+    tall_birch: ["minecraft:birch_sapling", "minecraft:birch_log", "minecraft:birch_leaves", 7, 9, 2],
+    spruce: ["minecraft:spruce_sapling", "minecraft:spruce_log", "minecraft:spruce_leaves", 6, 9, 2],
+    pine: ["minecraft:spruce_sapling", "minecraft:spruce_log", "minecraft:spruce_leaves", 8, 11, 3],
+    jungle: ["minecraft:jungle_sapling", "minecraft:jungle_log", "minecraft:jungle_leaves", 7, 10, 3],
+    large_jungle: ["minecraft:jungle_sapling", "minecraft:jungle_log", "minecraft:jungle_leaves", 10, 14, 4],
+    acacia: ["minecraft:acacia_sapling", "minecraft:acacia_log", "minecraft:acacia_leaves", 5, 7, 3],
+    dark_oak: ["minecraft:dark_oak_sapling", "minecraft:dark_oak_log", "minecraft:dark_oak_leaves", 6, 8, 3]
+  };
+  const [sapling, trunk, leaves, minHeight, maxHeight, radius] = specs[species];
+  const height = minHeight + Math.floor(hash2(x + 31, z - 17, seed + 41) * (maxHeight - minHeight + 1));
+  const ground = dimension.getBlock({ x, y: y - 1, z });
+  const base = dimension.getBlock({ x, y, z });
+  if (!ground || !base || base.typeId !== "minecraft:air") return;
+
+  // Place the sapling, then grow it immediately into its deterministic tree shape.
+  base.setType(sapling);
+  base.setType(trunk);
+  const leanX = species === "acacia" ? (roll < 0.5 ? 1 : -1) : 0;
+  const leanZ = species === "acacia" ? (roll < 0.5 ? -1 : 1) : 0;
+  for (let dy = 1; dy < height; dy++) {
+    const bx = x + (species === "acacia" && dy > height * 0.65 ? leanX : 0);
+    const bz = z + (species === "acacia" && dy > height * 0.65 ? leanZ : 0);
+    const block = dimension.getBlock({ x: bx, y: y + dy, z: bz });
     if (block) block.setType(trunk);
   }
-  const crownY = y + height - 2;
-  const radius = jungle ? 3 : 2;
-  for (let dx = -radius; dx <= radius; dx++) for (let dz = -radius; dz <= radius; dz++) {
-    for (let dy = 0; dy <= 3; dy++) {
-      if (Math.abs(dx) + Math.abs(dz) > radius + (dy === 1 ? 1 : 0)) continue;
-      if (dy === 3 && hash2(x + dx, z + dz, seed + 5) > 0.35) continue;
-      const block = dimension.getBlock({ x: x + dx, y: crownY + dy, z: z + dz });
-      if (block && block.typeId === "minecraft:air") block.setType(leaves);
+
+  const crownY = y + height - (species === "spruce" || species === "pine" ? 3 : 2);
+  for (let dy = 0; dy <= (species === "spruce" || species === "pine" ? height - 3 : 3); dy++) {
+    const layerRadius = species === "spruce" || species === "pine"
+      ? Math.max(1, Math.floor(radius * (1 - dy / Math.max(4, height))))
+      : dy === 0 ? radius : dy === 1 ? radius : Math.max(1, radius - 1);
+    for (let dx = -layerRadius; dx <= layerRadius; dx++) {
+      for (let dz = -layerRadius; dz <= layerRadius; dz++) {
+        if (Math.abs(dx) + Math.abs(dz) > layerRadius * 2 - (dy % 2)) continue;
+        const leaf = dimension.getBlock({ x: x + dx, y: crownY + dy, z: z + dz });
+        if (leaf && (leaf.typeId === "minecraft:air" || leaf.typeId.includes("short_grass") || leaf.typeId.includes("flower"))) leaf.setType(leaves);
+      }
     }
   }
 }
@@ -198,7 +227,15 @@ function* generateSurfaceChunk(slot, cx, cz) {
       const surface = surfaceBlocks(biome);
       const ocean = (config.type === "overworld" || config.type === "lifesteal") && h < 62;
       const topY = ocean ? 62 : h;
-      // Build only the visible surface and a shallow soil layer first.
+
+      // First make the entire column solid. No thin floating surface sheets.
+      for (let y = BUILD_MIN_Y; y < h - 3; y++) {
+        const block = dimension.getBlock({ x, y, z });
+        if (!block) return false;
+        block.setType(y === BUILD_MIN_Y ? "minecraft:bedrock" : y <= 0 ? "minecraft:deepslate" : "minecraft:stone");
+        yield;
+      }
+      // Add soil and biome surface after the foundation exists.
       for (let y = Math.max(BUILD_MIN_Y + 1, h - 3); y <= topY; y++) {
         const block = dimension.getBlock({ x, y, z });
         if (!block) return false;
@@ -207,7 +244,6 @@ function* generateSurfaceChunk(slot, cx, cz) {
         else block.setType(surface.soil);
         yield;
       }
-      // Clear headroom so players do not spawn inside leftover blocks.
       for (let y = topY + 1; y <= topY + 3; y++) {
         const block = dimension.getBlock({ x, y, z });
         if (block) block.setType("minecraft:air");
@@ -243,19 +279,17 @@ function* generateUndergroundChunk(slot, cx, cz) {
   for (let x = minX; x < minX + 16; x++) {
     for (let z = minZ; z < minZ + 16; z++) {
       const h = terrainHeight(x, z, config.type);
-      for (let y = BUILD_MIN_Y; y < h - 3; y++) {
+      for (let y = BUILD_MIN_Y + 5; y < h - 4; y++) {
         const block = dimension.getBlock({ x, y, z });
         if (!block) return false;
-        if (y === BUILD_MIN_Y) block.setType("minecraft:bedrock");
-        else {
-          const cave = y < h - 5 && y > BUILD_MIN_Y + 4 &&
-            smoothNoise(x + y * 2, z - y, 17, 707) > 0.79 &&
-            smoothNoise(x - y, z + y * 3, 9, 709) > 0.64;
-          if (cave) block.setType("minecraft:air");
-          else {
-            const ore = config.type === "overworld" || config.type === "lifesteal" ? oreAt(x, y, z) : undefined;
-            block.setType(ore || (y <= 0 ? "minecraft:deepslate" : "minecraft:stone"));
-          }
+        // Carve caves only inside an already-solid foundation; preserve a deep floor.
+        const caveNoise = smoothNoise(x + y * 2, z - y, 17, 707);
+        const caveDetail = smoothNoise(x - y, z + y * 3, 9, 709);
+        const cave = y > BUILD_MIN_Y + 8 && y < h - 8 && caveNoise > 0.82 && caveDetail > 0.68;
+        if (cave) block.setType("minecraft:air");
+        else if (config.type === "overworld" || config.type === "lifesteal") {
+          const ore = oreAt(x, y, z);
+          if (ore) block.setType(ore);
         }
         yield;
       }
