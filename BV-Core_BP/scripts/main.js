@@ -239,7 +239,87 @@ function queuePlayerUnderground(player, slot) {
   const cz = Math.floor(player.location.z / 16);
   queueUnderground(slot, cx, cz);
 }
+function* generateNetherChunk(slot, cx, cz) {
+  const dimension = getDimension(slot);
+  const minX = cx * 16, minZ = cz * 16;
+  const probe = dimension.getBlock({x:minX+8,y:80,z:minZ+8});
+  if (!probe) return false;
+  // Nether has its own lava sea, netherrack terrain, soul-sand valleys and basalt formations.
+  dimension.fillBlocks({x:minX,y:BUILD_MIN_Y,z:minZ},{x:minX+15,y:31,z:minZ+15},"minecraft:netherrack");
+  dimension.fillBlocks({x:minX,y:BUILD_MIN_Y,z:minZ},{x:minX+15,y:BUILD_MIN_Y,z:minZ+15},"minecraft:bedrock");
+  dimension.fillBlocks({x:minX,y:32,z:minZ},{x:minX+15,y:32,z:minZ+15},"minecraft:lava");
+  for(let x=minX;x<minX+16;x++){
+    for(let z=minZ;z<minZ+16;z++){
+      const hills=smoothNoise(x,z,78,2101);
+      const detail=smoothNoise(x,z,25,2102);
+      const valley=smoothNoise(x,z,150,2103);
+      const ceiling=112+Math.floor(smoothNoise(x,z,90,2104)*14);
+      const floor=40+Math.floor(hills*27+detail*8);
+      const valleyFloor=valley>0.64;
+      for(let y=33;y<=floor;y++){
+        const b=dimension.getBlock({x,y,z});
+        if(b) b.setType(valleyFloor && y<floor-2 ? "minecraft:soul_sand" : "minecraft:netherrack");
+      }
+      if(hills>0.72 && detail>0.66){
+        for(let y=floor+1;y<floor+5;y++){
+          const b=dimension.getBlock({x,y,z}); if(b)b.setType("minecraft:basalt");
+        }
+      }
+      for(let y=ceiling;y<=126;y++){
+        const b=dimension.getBlock({x,y,z}); if(b)b.setType("minecraft:netherrack");
+      }
+      if(valleyFloor && floor>48 && hash2(x,z,2105)>0.94){
+        const b=dimension.getBlock({x,y:floor+1,z}); if(b)b.setType("minecraft:glowstone");
+      } else if(hash2(x,z,2106)>0.985){
+        const b=dimension.getBlock({x,y:floor+1,z}); if(b)b.setType("minecraft:crimson_roots");
+      }
+      yield;
+    }
+  }
+  return true;
+}
+
+function* generateEndChunk(slot, cx, cz) {
+  const dimension = getDimension(slot);
+  const minX = cx * 16, minZ = cz * 16;
+  const probe = dimension.getBlock({x:minX+8,y:80,z:minZ+8});
+  if (!probe) return false;
+  // The End is mostly void, with isolated end-stone islands and occasional chorus growth.
+  for(let x=minX;x<minX+16;x++){
+    for(let z=minZ;z<minZ+16;z++){
+      const island=smoothNoise(x,z,115,3101);
+      const islandDetail=smoothNoise(x,z,38,3102);
+      const centerBias=smoothNoise(x,z,360,3103);
+      if(island*0.72+islandDetail*0.28 > 0.51 && centerBias > 0.27){
+        const thickness=7+Math.floor(islandDetail*9);
+        const top=62+Math.floor(island*12);
+        for(let y=BUILD_MIN_Y;y<top-thickness;y++){
+          const b=dimension.getBlock({x,y,z}); if(b)b.setType("minecraft:end_stone");
+        }
+        for(let y=top-thickness;y<=top;y++){
+          const b=dimension.getBlock({x,y,z}); if(b)b.setType("minecraft:end_stone");
+        }
+        if(hash2(x,z,3104)>0.994){
+          const base=dimension.getBlock({x,y:top+1,z});
+          if(base && base.typeId==="minecraft:air"){
+            const height=3+Math.floor(hash2(x,z,3105)*5);
+            for(let dy=0;dy<height;dy++){
+              const stem=dimension.getBlock({x,y:top+1+dy,z}); if(stem)stem.setType("minecraft:chorus_plant");
+            }
+            const flower=dimension.getBlock({x,y:top+height,z}); if(flower)flower.setType("minecraft:chorus_flower");
+          }
+        }
+      }
+      yield;
+    }
+  }
+  return true;
+}
+
 function* generateSurfaceChunk(slot, cx, cz) {
+  const dimensionType = getConfig(slot).type;
+  if (dimensionType === "nether") return yield* generateNetherChunk(slot, cx, cz);
+  if (dimensionType === "end") return yield* generateEndChunk(slot, cx, cz);
   const config = getConfig(slot);
   const dimension = getDimension(slot);
   const minX = cx * 16, minZ = cz * 16;
@@ -359,6 +439,7 @@ function* generateSurfaceChunk(slot, cx, cz) {
 }
 
 function* generateUndergroundChunk(slot, cx, cz) {
+  if (getConfig(slot).type === "nether" || getConfig(slot).type === "end") return true;
   const config = getConfig(slot);
   const dimension = getDimension(slot);
   const minX = cx * 16, minZ = cz * 16;
