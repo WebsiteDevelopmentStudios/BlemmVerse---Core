@@ -535,106 +535,98 @@ function buildAndEnter(player, slot) {
   const config = getConfig(slot);
   if (!config.created) return tell(player, "That slot has not been created yet.");
   if (!config.enabled) return tell(player, "That slot is disabled.");
+  if (!isAdmin(player)) return tell(player, "A player with the bv.admin tag must start world generation.");
   if (BUILDING.has(slot)) return tell(player, "This dimension is already being generated. Please wait.");
+
   const dimension = getDimension(slot);
   const saved = getSavedSpawn(slot);
   const spawnX = saved ? saved.x : 8.5;
   const spawnZ = saved ? saved.z : 8.5;
-  const initialChunkX = Math.floor(spawnX / 16);
-  const initialChunkZ = Math.floor(spawnZ / 16);
-  const initialRadius = 3; // 7x7 chunks = 112x112 blocks, the first ~100x100 play area.
-  const initialTasks = [];
-  for (let dx = -initialRadius; dx <= initialRadius; dx++) {
-    for (let dz = -initialRadius; dz <= initialRadius; dz++) {
-      initialTasks.push({ cx: initialChunkX + dx, cz: initialChunkZ + dz });
+  const centerCX = Math.floor(spawnX / 16);
+  const centerCZ = Math.floor(spawnZ / 16);
+  const radius = 3; // 7x7 chunks = 112x112 blocks, approximately 100x100.
+  const tasks = [];
+  for (let ring = 0; ring <= radius; ring++) {
+    for (let dx = -ring; dx <= ring; dx++) {
+      for (let dz = -ring; dz <= ring; dz++) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== ring) continue;
+        tasks.push({ cx: centerCX + dx, cz: centerCZ + dz });
+      }
     }
   }
+
   BUILDING.add(slot);
   const seed = Number(world.getDynamicProperty(property(slot, "seed"))) || 0;
   setConfig(slot, "seedLocked", true);
   ACTIVE_SEED = seed;
-  tell(player, `Preparing ${config.name} (seed ${seed}). Generating the starting 100x100 area before you can play...`);
-  try {
-    // Stage the player safely above the void while the initial region is prepared.
-    player.teleport({ x: spawnX, y: 280, z: spawnZ }, { dimension });
-  } catch (e) {
-    BUILDING.delete(slot);
-    tell(player, "Could not enter the custom dimension. Check the content log.");
-    console.warn(`[BV-Core] Initial teleport failed: ${e}`);
-    return;
-  }
+  tell(player, `Preparing ${config.name} (seed ${seed}). Your bv.admin player will load and generate each starting chunk...`);
+
   system.runJob((function* () {
-    let stagingBuilt = false;
+    let completed = 0;
+    const total = tasks.length;
     try {
-      let centerBlock;
-      for (let retry = 0; retry < 200; retry++) {
-        try { centerBlock = dimension.getBlock({ x: Math.floor(spawnX), y: 100, z: Math.floor(spawnZ) }); } catch {}
-        if (centerBlock) break;
-        yield;
-      }
-      if (!centerBlock) throw new Error("Spawn chunk did not load after teleport.");
-
-      // A temporary bedrock waiting pad keeps the player safe during pre-generation.
-      dimension.fillBlocks(
-        new BlockVolume(
-          { x: Math.floor(spawnX) - 2, y: 279, z: Math.floor(spawnZ) - 2 },
-          { x: Math.floor(spawnX) + 2, y: 279, z: Math.floor(spawnZ) + 2 }
-        ),
-        "minecraft:bedrock"
-      );
-      stagingBuilt = true;
-      player.teleport({ x: spawnX, y: 280, z: spawnZ }, { dimension });
-
-      for (const task of initialTasks) queueChunk(slot, task.cx, task.cz);
-      startChunkWorker();
-
-      let elapsed = 0;
-      let completed = 0;
-      const total = initialTasks.length;
-      while (completed < total && elapsed < 12000) {
-        if (elapsed % 20 === 0) {
-          for (const task of initialTasks) queueChunk(slot, task.cx, task.cz);
-          startChunkWorker();
-          completed = initialTasks.reduce((count, task) => {
-            const key = chunkKey(slot, task.cx, task.cz);
-            return count + (GENERATED.has(key) || world.getDynamicProperty(property(slot, `surface:${task.cx}:${task.cz}`)) === true ? 1 : 0);
-          }, 0);
-          const percent = Math.floor((completed / total) * 100);
-          try { player.onScreenDisplay.setActionBar(`§eGenerating ${config.name} §f- §a${percent}% §7(${completed}/${total} chunks)`); } catch {}
+      for (const task of tasks) {
+        const key = chunkKey(slot, task.cx, task.cz);
+        if (GENERATED.has(key) || world.getDynamicProperty(property(slot, `surface:${task.cx}:${task.cz}`)) === true) {
+          GENERATED.add(key);
+          completed++;
+          continue;
         }
-        elapsed++;
+
+        // Bedrock only exposes blocks in loaded chunks. Move the tagged admin into
+        // each target chunk so the server loads it before attempting any block edits.
+        const targetX = task.cx * 16 + 8.5;
+        const targetZ = task.cz * 16 + 8.5;
+        player.teleport({ x: targetX, y: 180, z: targetZ }, { dimension });
+
+        let probe;
+        for (let wait = 0; wait < 100; wait++) {
+          try { probe = dimension.getBlock({ x: task.cx * 16 + 8, y: 80, z: task.cz * 16 + 8 }); } catch {}
+          if (probe) break;
+          yield;
+        }
+        if (!probe) throw new Error(`Admin player could not load chunk ${task.cx},${task.cz}.`);
+
+        ACTIVE_SEED = seed;
+        const done = yield* generateSurfaceChunk(slot, task.cx, task.cz);
+        if (!done) throw new Error(`Chunk ${task.cx},${task.cz} became unavailable while generating.`);
+        GENERATED.add(key);
+        setConfig(slot, `surface:${task.cx}:${task.cz}`, true);
+        completed++;
+
+        // Progress updates are tied to successfully completed chunks, not queued work.
+        try {
+          player.onScreenDisplay.setActionBar(`§eGenerating ${config.name} §f- §a${Math.floor(completed / total * 100)}% §7(${completed}/${total})`);
+        } catch {}
         yield;
       }
-      if (completed < total) {
-        throw new Error(`Initial area timed out at ${completed}/${total} chunks. Some chunks may be outside the loaded simulation area.`);
+
+      // Bring the admin back to the center only after every initial chunk exists.
+      player.teleport({ x: spawnX, y: 180, z: spawnZ }, { dimension });
+      let centerReady = false;
+      for (let wait = 0; wait < 100; wait++) {
+        try {
+          const probe = dimension.getBlock({ x: Math.floor(spawnX), y: 80, z: Math.floor(spawnZ) });
+          if (probe) { centerReady = true; break; }
+        } catch {}
+        yield;
       }
+      if (!centerReady) throw new Error("The spawn chunk was not loaded after generation.");
 
       ACTIVE_SEED = seed;
       const surfaceY = findSurfaceY(dimension, spawnX, spawnZ, config.type);
-      if (stagingBuilt) {
-        dimension.fillBlocks(
-          new BlockVolume(
-            { x: Math.floor(spawnX) - 2, y: 279, z: Math.floor(spawnZ) - 2 },
-            { x: Math.floor(spawnX) + 2, y: 279, z: Math.floor(spawnZ) + 2 }
-          ),
-          "minecraft:air"
-        );
-      }
       const landing = { x: spawnX, y: surfaceY, z: spawnZ };
       player.teleport(landing, { dimension });
       if (!saved) saveSpawn(slot, landing);
       try { player.onScreenDisplay.setActionBar("§aStarting area ready!"); } catch {}
-      tell(player, `Starting area ready! ${config.name} is now open. New chunks generate as you explore.`);
-      PLAYER_CHUNKS.set(player.id, `${slot}:${Math.floor(player.location.x / 16)}:${Math.floor(player.location.z / 16)}`);
+      tell(player, `Starting area ready! ${config.name} is open. New chunks generate as you explore.`);
+      PLAYER_CHUNKS.set(player.id, `${slot}:${Math.floor(landing.x / 16)}:${Math.floor(landing.z / 16)}`);
       queueNearbyChunks(player, slot, 1);
       queuePlayerUnderground(player, slot);
       startChunkWorker();
     } catch (e) {
-      tell(player, "World preparation failed. You are being kept on the safe waiting platform; try /bv:tp again after checking the Content Log.");
-      console.warn(`[BV-Core] Initial area generation failed for slot ${slot}: ${e}`);
-      if (stagingBuilt) {
-        try { player.teleport({ x: spawnX, y: 280, z: spawnZ }, { dimension }); } catch {}
-      }
+      tell(player, `World preparation failed: ${e}. The admin player was used as the chunk loader; check the Content Log for the generation error.`);
+      console.warn(`[BV-Core] Admin-assisted world generation failed for slot ${slot}: ${e}`);
     } finally {
       BUILDING.delete(slot);
     }
