@@ -76,6 +76,8 @@ function biomeAt(x, z) {
   const moisture = smoothNoise(x, z, 360, 23);
   const erosion = smoothNoise(x, z, 175, 37);
   const weird = smoothNoise(x, z, 250, 41);
+  const coast = smoothNoise(x, z, 250, 101);
+  if (coast < 0.11) return "ocean";
   if (temperature < 0.13) return moisture > 0.58 ? "ice_spikes" : "snowy_plains";
   if (temperature < 0.23) return moisture > 0.62 ? "snowy_taiga" : "grove";
   if (weird > 0.84 && temperature < 0.58) return moisture > 0.5 ? "frozen_peaks" : "jagged_peaks";
@@ -104,10 +106,13 @@ function terrainHeight(x, z, type) {
   if (type === "nether") return Math.max(38, Math.min(112, Math.floor(68 + broad * 0.5 + hills)));
   if (type === "end") return Math.max(42, Math.min(100, Math.floor(66 + broad * 0.35 + hills * 0.6)));
   let height = 68 + broad + hills + detail;
-  if (biome === "mountains") height += 35 + smoothNoise(x, z, 22, 91) * 30;
-  if (biome === "desert") height -= 3;
-  if (biome === "snow") height += 5;
-  if (smoothNoise(x, z, 250, 101) < 0.16) height = Math.min(height, 61); // broad ocean basins
+  if (biome.includes("peak") || biome.includes("windswept")) height += 35 + smoothNoise(x, z, 38, 91) * 35;
+  if (biome.includes("badlands")) height += 8 + smoothNoise(x, z, 55, 92) * 18;
+  if (biome.includes("desert")) height -= 3;
+  if (biome.includes("snow") || biome === "ice_spikes" || biome === "grove") height += 5;
+  if (biome === "swamp" || biome === "mangrove_swamp") height -= 8;
+  if (biome === "meadow" || biome === "cherry_grove") height += 7;
+  if (biome === "ocean" || smoothNoise(x, z, 250, 101) < 0.16) height = Math.min(height, 61);
   return Math.max(42, Math.min(180, Math.floor(height)));
 }
 function surfaceBlocks(biome) {
@@ -240,7 +245,7 @@ function* generateSurfaceChunk(slot, cx, cz) {
       const pond = overworld && !ocean && smoothNoise(x, z, 31, 811) > 0.86 && smoothNoise(x, z, 8, 812) > 0.64;
       const lavaPool = overworld && !ocean && !pond && h < 105 && smoothNoise(x, z, 47, 921) > 0.91 && hash2(Math.floor(x/4),Math.floor(z/4),922) > 0.965;
       const waterPool = pond;
-      const topY = ocean || waterPool ? (ocean ? 62 : h + 1) : h;
+      const topY = ocean ? 62 : waterPool ? h + 1 : h;
 
       // Solid foundation first; underground features are carved later.
       for (let y = BUILD_MIN_Y; y < h - 3; y++) {
@@ -252,7 +257,8 @@ function* generateSurfaceChunk(slot, cx, cz) {
       for (let y = Math.max(BUILD_MIN_Y + 1, h - 3); y <= topY; y++) {
         const block = dimension.getBlock({ x, y, z });
         if (!block) return false;
-        if (y > h) block.setType(ocean || waterPool ? "minecraft:water" : "minecraft:air");
+        if (waterPool && y >= h - 1) block.setType("minecraft:water");
+        else if (y > h) block.setType(ocean || waterPool ? "minecraft:water" : "minecraft:air");
         else if (y === h) block.setType(lavaPool ? "minecraft:magma_block" : surface.top);
         else block.setType(surface.soil);
       }
@@ -284,14 +290,14 @@ function* generateSurfaceChunk(slot, cx, cz) {
         }
       }
 
-      if (overworld && !ocean && !waterPool && !lavaPool) {
+      if (overworld && !ocean && !waterPool && !lavaPool && biome !== "ocean") {
         const roll = hash2(x, z, 991);
         if (biome.includes("snow") && h < 110) {
           const snow = dimension.getBlock({ x, y: h + 1, z });
           if (snow) snow.setType("minecraft:snow_layer");
         }
         // Wider spacing: candidate locations are separated by a deterministic density mask.
-        if (hash2(Math.floor(x/2), Math.floor(z/2), 992) < 0.075) trees.push({ x, y: h + 1, z, biome, seed: 991 });
+        if (hash2(Math.floor(x/2), Math.floor(z/2), 992) < 0.16) trees.push({ x, y: h + 1, z, biome, seed: 991 });
         if ((biome === "plains" || biome === "sunflower_plains" || biome === "flower_forest") && roll < 0.045) {
           const flower = dimension.getBlock({ x, y: h + 1, z });
           if (flower) flower.setType(roll < 0.015 ? "minecraft:poppy" : "minecraft:dandelion");
