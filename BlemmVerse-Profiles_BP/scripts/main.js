@@ -109,13 +109,10 @@ function createStorage(player) {
     y: head.y - 0.5,
     z: head.z + 0.2
   });
-  const tameable = entity.getComponent("minecraft:tameable");
-  if (!tameable) {
-    entity.remove();
-    throw new Error("Storage entity is missing its tameable component.");
-  }
-  tameable.tame(player);
+  // Use an explicit owner tag instead of minecraft:tameable. Taming is not
+  // required for storage ownership and depended on an invalid placeholder item.
   entity.addTag("bvp_private_storage");
+  entity.addTag("bvp_owner_" + player.id);
   player.setDynamicProperty(ENTITY_KEY, entity.id);
   return entity;
 }
@@ -159,9 +156,10 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
 
 world.afterEvents.playerInteractWithEntity.subscribe(({ player, target }) => {
   if (target.typeId !== "bvp:ender_storage") return;
-  const owner = target.getComponent("minecraft:tameable")?.tamedToPlayer;
-  if (!owner || owner.id !== player.id) {
+  if (!target.hasTag("bvp_owner_" + player.id)) {
     say(player, "This private storage belongs to another player.");
+  } else {
+    say(player, "This is your storage entity. The inventory-opening interface is not implemented yet.");
   }
 });
 
