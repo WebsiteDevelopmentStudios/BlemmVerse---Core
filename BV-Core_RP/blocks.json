@@ -8,6 +8,7 @@
     "sound": "grass",
     "textures": {
       "up": "bv_grass_top",
+      "down": "bv_grass_side",
       "side": "bv_grass_side"
     }
   },
@@ -15,6 +16,7 @@
     "sound": "grass",
     "textures": {
       "up": "bv_grass_top",
+      "down": "bv_grass_side",
       "side": "bv_grass_side"
     }
   },
@@ -22,6 +24,7 @@
     "sound": "grass",
     "textures": {
       "up": "bv_grass_top",
+      "down": "bv_grass_side",
       "side": "bv_grass_side"
     }
   },
@@ -29,6 +32,7 @@
     "sound": "grass",
     "textures": {
       "up": "bv_grass_top",
+      "down": "bv_grass_side",
       "side": "bv_grass_side"
     }
   },
@@ -36,6 +40,7 @@
     "sound": "grass",
     "textures": {
       "up": "bv_grass_top",
+      "down": "bv_grass_side",
       "side": "bv_grass_side"
     }
   },
@@ -43,6 +48,7 @@
     "sound": "grass",
     "textures": {
       "up": "bv_grass_top",
+      "down": "bv_grass_side",
       "side": "bv_grass_side"
     }
   },
@@ -50,6 +56,7 @@
     "sound": "grass",
     "textures": {
       "up": "bv_grass_top",
+      "down": "bv_grass_side",
       "side": "bv_grass_side"
     }
   },
@@ -57,6 +64,7 @@
     "sound": "grass",
     "textures": {
       "up": "bv_grass_top",
+      "down": "bv_grass_side",
       "side": "bv_grass_side"
     }
   },
@@ -64,6 +72,7 @@
     "sound": "grass",
     "textures": {
       "up": "bv_grass_top",
+      "down": "bv_grass_side",
       "side": "bv_grass_side"
     }
   },
@@ -71,6 +80,7 @@
     "sound": "grass",
     "textures": {
       "up": "bv_grass_top",
+      "down": "bv_grass_side",
       "side": "bv_grass_side"
     }
   },
@@ -78,6 +88,7 @@
     "sound": "grass",
     "textures": {
       "up": "bv_grass_top",
+      "down": "bv_grass_side",
       "side": "bv_grass_side"
     }
   },
@@ -85,6 +96,7 @@
     "sound": "grass",
     "textures": {
       "up": "bv_grass_top",
+      "down": "bv_grass_side",
       "side": "bv_grass_side"
     }
   },
@@ -92,6 +104,7 @@
     "sound": "grass",
     "textures": {
       "up": "bv_grass_top",
+      "down": "bv_grass_side",
       "side": "bv_grass_side"
     }
   },
@@ -99,6 +112,7 @@
     "sound": "grass",
     "textures": {
       "up": "bv_grass_top",
+      "down": "bv_grass_side",
       "side": "bv_grass_side"
     }
   },
@@ -106,6 +120,7 @@
     "sound": "grass",
     "textures": {
       "up": "bv_grass_top",
+      "down": "bv_grass_side",
       "side": "bv_grass_side"
     }
   },
@@ -113,6 +128,7 @@
     "sound": "grass",
     "textures": {
       "up": "bv_grass_top",
+      "down": "bv_grass_side",
       "side": "bv_grass_side"
     }
   },
@@ -120,6 +136,7 @@
     "sound": "grass",
     "textures": {
       "up": "bv_grass_top",
+      "down": "bv_grass_side",
       "side": "bv_grass_side"
     }
   },
@@ -127,6 +144,7 @@
     "sound": "grass",
     "textures": {
       "up": "bv_grass_top",
+      "down": "bv_grass_side",
       "side": "bv_grass_side"
     }
   },
@@ -134,6 +152,7 @@
     "sound": "grass",
     "textures": {
       "up": "bv_grass_top",
+      "down": "bv_grass_side",
       "side": "bv_grass_side"
     }
   },
@@ -141,6 +160,7 @@
     "sound": "grass",
     "textures": {
       "up": "bv_grass_top",
+      "down": "bv_grass_side",
       "side": "bv_grass_side"
     }
   },
@@ -148,6 +168,7 @@
     "sound": "grass",
     "textures": {
       "up": "bv_grass_top",
+      "down": "bv_grass_side",
       "side": "bv_grass_side"
     }
   },
@@ -155,6 +176,7 @@
     "sound": "grass",
     "textures": {
       "up": "bv_grass_top",
+      "down": "bv_grass_side",
       "side": "bv_grass_side"
     }
   }

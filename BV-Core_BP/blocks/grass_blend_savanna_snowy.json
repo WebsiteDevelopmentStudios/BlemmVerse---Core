@@ -1,28 +1,42 @@
 {
   "format_version": "1.21.0",
-  "minecraft": {
-    "block": {
-      "description": {
-        "identifier": "blemmverse:grass_blend_savanna_snowy",
-        "menu_category": {
-          "category": "nature"
-        }
+  "minecraft:block": {
+    "description": {
+      "identifier": "blemmverse:grass_blend_savanna_snowy",
+      "menu_category": {
+        "category": "nature"
+      }
+    },
+    "components": {
+      "minecraft:destructible_by_mining": {
+        "seconds_to_destroy": 0.6
       },
-      "components": {
-        "minecraft:destructible_by_mining": {
-          "seconds_to_destroy": 0.6
+      "minecraft:loot": "loot_tables/blocks/biome_grass.json",
+      "minecraft:material_instances": {
+        "north": {
+          "texture": "bv_grass_side",
+          "render_method": "opaque"
         },
-        "minecraft:loot": "loot_tables/blocks/biome_grass.json",
-        "minecraft:material_instances": {
-          "*": {
-            "texture": "bv_grass_side",
-            "render_method": "opaque"
-          },
-          "up": {
-            "texture": "bv_grass_top",
-            "render_method": "opaque",
-            "tint_method": "grass"
-          }
+        "east": {
+          "texture": "bv_grass_side",
+          "render_method": "opaque"
+        },
+        "south": {
+          "texture": "bv_grass_side",
+          "render_method": "opaque"
+        },
+        "west": {
+          "texture": "bv_grass_side",
+          "render_method": "opaque"
+        },
+        "down": {
+          "texture": "bv_grass_side",
+          "render_method": "opaque"
+        },
+        "up": {
+          "texture": "bv_grass_top",
+          "render_method": "opaque",
+          "tint_method": "grass"
         }
       }
     }
