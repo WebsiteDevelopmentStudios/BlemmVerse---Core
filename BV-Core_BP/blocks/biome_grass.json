@@ -10,7 +10,33 @@
     },
     "components": {
       "minecraft:destructible_by_mining": {
-        "seconds_to_destroy": 0.6
+        "seconds_to_destroy": 0.6,
+        "item_specific": [
+          {
+            "item": "minecraft:wooden_shovel",
+            "destroy_seconds": 0.1
+          },
+          {
+            "item": "minecraft:stone_shovel",
+            "destroy_seconds": 0.1
+          },
+          {
+            "item": "minecraft:iron_shovel",
+            "destroy_seconds": 0.1
+          },
+          {
+            "item": "minecraft:golden_shovel",
+            "destroy_seconds": 0.1
+          },
+          {
+            "item": "minecraft:diamond_shovel",
+            "destroy_seconds": 0.1
+          },
+          {
+            "item": "minecraft:netherite_shovel",
+            "destroy_seconds": 0.1
+          }
+        ]
       },
       "minecraft:loot": "loot_tables/blocks/biome_grass.json",
       "minecraft:material_instances": {

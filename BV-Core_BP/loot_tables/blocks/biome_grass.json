@@ -4,8 +4,46 @@
       "rolls": 1,
       "entries": [
         {
-          "type": "item",
-          "name": "minecraft:dirt"
+          "type": "alternatives",
+          "children": [
+            {
+              "type": "item",
+              "name": "minecraft:grass_block",
+              "conditions": [
+                {
+                  "condition": "match_tool",
+                  "enchantments": [
+                    {
+                      "name": "silk_touch",
+                      "levels": {
+                        "min": 1
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "item",
+              "name": "minecraft:dirt",
+              "conditions": [
+                {
+                  "condition": "inverted",
+                  "term": {
+                    "condition": "match_tool",
+                    "enchantments": [
+                      {
+                        "name": "silk_touch",
+                        "levels": {
+                          "min": 1
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
         }
       ]
     }
