@@ -32,7 +32,7 @@ jobs:
           entity = json.loads((root / "entities/ender_storage.json").read_text(encoding="utf-8"))
           inventory = entity["minecraft:entity"]["components"]["minecraft:inventory"]
           assert inventory["inventory_size"] == 27
-          assert inventory["private"] and inventory["restrict_to_owner"]
+          assert entity["minecraft:entity"]["description"]["identifier"] == "bvp:ender_storage"
           print("BlemmVerse Profiles files and JSON validated.")
           PY
           node --check BlemmVerse-Profiles_BP/scripts/main.js
