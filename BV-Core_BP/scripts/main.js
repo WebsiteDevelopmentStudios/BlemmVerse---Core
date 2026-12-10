@@ -18,7 +18,7 @@ function bvLog(message) {
 }
 const MAX_DIMENSIONS = 5;
 const CUSTOM_DIMENSION_IDS = Array.from({ length: MAX_DIMENSIONS }, (_, i) => `blemmverse:dimension_${i + 1}`);
-const TYPES = ["overworld", "nether", "end", "oneblock", "lifesteal"];
+const TYPES = ["overworld", "void", "oneblock", "lifesteal"];
 const PROPERTY_PREFIX = "bvcore:";
 const BUILD_MIN_Y = -64;
 const BUILD_MAX_Y = 319;
@@ -404,9 +404,29 @@ function* generateEndChunk(slot, cx, cz) {
   return true;
 }
 
+function* generateVoidChunk(slot, cx, cz) {
+  const dimension = getDimension(slot);
+  const spawn = getSavedSpawn(slot) || { x: 8.5, y: 64, z: 8.5 };
+  const centerX = Math.floor(spawn.x);
+  const centerZ = Math.floor(spawn.z);
+  // A compact 9x9 stone landing pad is generated only in the chunk containing
+  // the configured spawn. All surrounding chunks remain completely empty.
+  if (Math.floor(centerX / 16) !== cx || Math.floor(centerZ / 16) !== cz) return true;
+  const y = 63;
+  for (let x = centerX - 4; x <= centerX + 4; x++) {
+    for (let z = centerZ - 4; z <= centerZ + 4; z++) {
+      const block = dimension.getBlock({ x, y, z });
+      if (block) block.setType("minecraft:stone");
+    }
+    yield;
+  }
+  return true;
+}
+
 function* generateSurfaceChunk(slot, cx, cz) {
   ACTIVE_SEED = Number(world.getDynamicProperty(property(slot, "seed"))) || 0;
   const dimensionType = getConfig(slot).type;
+  if (dimensionType === "void") return yield* generateVoidChunk(slot, cx, cz);
   if (dimensionType === "nether") return yield* generateNetherChunk(slot, cx, cz);
   if (dimensionType === "end") return yield* generateEndChunk(slot, cx, cz);
   const config = getConfig(slot);
@@ -866,7 +886,7 @@ system.runInterval(() => {
 function handle(player, action, args = []) {
   if (action === "help") {
     tell(player, "Commands: /bv:create <type> <name>, /bv:list, /bv:info <slot>, /bv:tp <slot>, /bv:setspawn <slot>, /bv:spawn <slot>, /bv:logs, /bv:return");
-    tell(player, "Types: overworld, nether, end, lifesteal, oneblock. Admin tag: bv.admin. Five custom slots maximum.");
+    tell(player, "Types: overworld, void, lifesteal, oneblock. Admin tag: bv.admin. Five custom slots maximum.");
     return;
   }
   if (action === "logs") {
@@ -888,7 +908,7 @@ function handle(player, action, args = []) {
     if (!isAdmin(player)) return tell(player, "Admin permission required (tag bv.admin).");
     const type = String(args[0] || "").toLowerCase();
     const name = String(args[1] || "").trim();
-    if (!TYPES.includes(type) || !name) return tell(player, "Usage: /bv:create <overworld|nether|end|lifesteal|oneblock> <dimension name>");
+    if (!TYPES.includes(type) || !name) return tell(player, "Usage: /bv:create <overworld|void|lifesteal|oneblock> <dimension name>");
     if (type === "lifesteal" && world.getDynamicProperty("bv_lifesteal:installed") !== true) {
       return tell(player, "BlemmVerse - Lifesteal is not installed or enabled. Install its separate add-on first.");
     }
