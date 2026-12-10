@@ -5,7 +5,7 @@
   "num_mip_levels": 4,
   "texture_data": {
     "bv_grass_top": {
-      "textures": "textures/blocks/grass_top"
+      "textures": "textures/blocks/bv_grass_top"
     },
     "bv_grass_side": {
       "textures": "textures/blocks/grass_side"
