@@ -16,7 +16,7 @@ function defaults(){return {enabled:true,main:true,armor:true,offhand:true,xp:fa
 function settings(){
   const raw=world.getDynamicProperty(SETTINGS_KEY);
   if(typeof raw!=="string")return defaults();
-  try{const v=JSON.parse(raw),d=defaults();return {...d,...v,groups:Array.from({length:5},(_,i)=>Number.isInteger(v.groups?.[i])&&v.groups[i]>=0&&v.groups[i]<=4?v.groups[i]:i)}}catch{return defaults()}
+  try{const v=JSON.parse(raw),d=defaults();return {...d,...v,groups:Array.from({length:5},(_,i)=>Number.isInteger(v.groups?.[i])&&v.groups[i]>=0&&v.groups[i]<=4?v.groups[i]:0)}}catch{return defaults()}
 }
 function prop(p,key){return "bvp:"+p.id+":"+key}
 function profileKey(group){return "profile_"+group}
