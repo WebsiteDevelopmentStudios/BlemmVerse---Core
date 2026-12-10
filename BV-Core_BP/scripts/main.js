@@ -143,9 +143,18 @@ function surfaceBlocks(biome) {
   return { top: "minecraft:grass_block", soil: "minecraft:dirt" };
 }
 
+const TREEGEN_IDS = {
+  oak: "blemmverse:treegen_oak",
+  birch: "blemmverse:treegen_birch",
+  spruce: "blemmverse:treegen_spruce",
+  jungle: "blemmverse:treegen_jungle",
+  acacia: "blemmverse:treegen_acacia",
+  dark_oak: "blemmverse:treegen_dark_oak",
+  mangrove: "blemmverse:treegen_mangrove",
+  cherry: "blemmverse:treegen_cherry",
+  pale_oak: "blemmverse:treegen_pale_oak"
+};
 function placeTree(dimension, x, y, z, biome, seed) {
-  // Native feature placement uses Minecraft's own tree shapes instead of hand-built
-  // trunks/canopies. A sapling is placed first, then the tree feature grows instantly.
   if (biome === "desert" || biome.includes("badlands") || biome.includes("peak") || biome === "stony_shore") return;
   const family = biome.includes("birch") ? "birch"
     : biome.includes("taiga") || biome === "grove" || biome.includes("snow") ? "spruce"
@@ -153,42 +162,92 @@ function placeTree(dimension, x, y, z, biome, seed) {
     : biome.includes("savanna") ? "acacia"
     : biome === "dark_forest" ? "dark_oak"
     : biome === "mangrove_swamp" || biome === "swamp" ? "mangrove"
-    : biome === "cherry_grove" ? "cherry" : "oak";
+    : biome === "cherry_grove" ? "cherry"
+    : biome === "pale_garden" ? "pale_oak" : "oak";
   const density = biome === "plains" || biome === "sunflower_plains" || biome === "meadow" ? 0.10
-    : biome === "forest" || biome === "flower_forest" || biome.includes("birch") ? 0.55
-    : biome.includes("jungle") || biome === "dark_forest" ? 0.72
-    : biome.includes("taiga") || biome === "grove" ? 0.48
-    : biome === "mangrove_swamp" || biome === "swamp" ? 0.35
-    : biome === "cherry_grove" ? 0.30
-    : biome.includes("savanna") ? 0.18 : 0.12;
+    : biome === "forest" || biome === "flower_forest" || biome.includes("birch") ? 0.48
+    : biome.includes("jungle") || biome === "dark_forest" ? 0.62
+    : biome.includes("taiga") || biome === "grove" ? 0.42
+    : biome === "mangrove_swamp" || biome === "swamp" ? 0.30
+    : biome === "cherry_grove" ? 0.28 : 0.14;
   if (hash2(Math.floor(x / 12), Math.floor(z / 12), seed + 500) > density) return;
-
-  const specs = {
-    oak: ["minecraft:oak_sapling", "minecraft:oak_tree_feature"],
-    birch: ["minecraft:birch_sapling", "minecraft:birch_tree_feature"],
-    spruce: ["minecraft:spruce_sapling", "minecraft:spruce_tree_feature"],
-    jungle: ["minecraft:jungle_sapling", "minecraft:jungle_tree_feature"],
-    acacia: ["minecraft:acacia_sapling", "minecraft:acacia_tree_feature"],
-    dark_oak: ["minecraft:dark_oak_sapling", "minecraft:dark_oak_tree_feature"],
-    mangrove: ["minecraft:mangrove_propagule", "minecraft:mangrove_tree_feature"],
-    cherry: ["minecraft:cherry_sapling", "minecraft:cherry_tree_feature"]
-  };
-  const [sapling, feature] = specs[family];
   const ground = dimension.getBlock({x,y:y-1,z});
   const base = dimension.getBlock({x,y,z});
   if (!ground || !base || base.typeId !== "minecraft:air") return;
-  // Leave a full gap between ordinary trunks. Only native 2x2/large tree features
-  // may occupy a wider footprint, and the global 12-block candidate grid separates them.
-  if (!["minecraft:grass_block", "minecraft:dirt", "minecraft:podzol", "minecraft:mud"].includes(ground.typeId)) return;
+  if (!["minecraft:grass_block","minecraft:dirt","minecraft:podzol","minecraft:mud"].includes(ground.typeId)) return;
   try {
-    base.setType(sapling);
-    const placed = dimension.placeFeature(feature, {x,y,z}, false);
-    if (!placed) base.setType("minecraft:air");
+    // These registered helper entities are summonable for testing/admin use too:
+    // /summon blemmverse:treegen_oak ~ ~ ~
+    dimension.spawnEntity(TREEGEN_IDS[family], {x:x+0.5,y,z:z+0.5});
   } catch (error) {
-    try { base.setType("minecraft:air"); } catch {}
-    console.warn(`[BV-Core] Could not place native tree feature ${feature}: ${error}`);
+    console.warn(`[BV-Core] Could not spawn ${TREEGEN_IDS[family]}: ${error}`);
   }
 }
+
+function growTreeFromGenerator(entity) {
+  const id = entity.typeId;
+  const species = id.substring("blemmverse:treegen_".length);
+  const specs = {
+    oak:       {log:"minecraft:oak_log", leaves:"minecraft:oak_leaves", height:5, radius:2, canopy:3},
+    birch:     {log:"minecraft:birch_log", leaves:"minecraft:birch_leaves", height:6, radius:2, canopy:3},
+    spruce:    {log:"minecraft:spruce_log", leaves:"minecraft:spruce_leaves", height:8, radius:2, canopy:5},
+    jungle:    {log:"minecraft:jungle_log", leaves:"minecraft:jungle_leaves", height:10, radius:3, canopy:5},
+    acacia:    {log:"minecraft:acacia_log", leaves:"minecraft:acacia_leaves", height:6, radius:3, canopy:3},
+    dark_oak:  {log:"minecraft:dark_oak_log", leaves:"minecraft:dark_oak_leaves", height:7, radius:3, canopy:4, wide:true},
+    mangrove:  {log:"minecraft:mangrove_log", leaves:"minecraft:mangrove_leaves", height:7, radius:3, canopy:4},
+    cherry:    {log:"minecraft:cherry_log", leaves:"minecraft:cherry_leaves", height:7, radius:3, canopy:4},
+    pale_oak:  {log:"minecraft:pale_oak_log", leaves:"minecraft:pale_oak_leaves", height:8, radius:3, canopy:4, wide:true}
+  };
+  const spec = specs[species];
+  if (!spec) { entity.remove(); return; }
+  const dimension = entity.dimension;
+  const p = entity.location;
+  const x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z);
+  const seed = Math.floor(p.x * 31 + p.z * 17);
+  const set = (bx, by, bz, type) => {
+    try {
+      const block = dimension.getBlock({x:bx,y:by,z:bz});
+      if (block && (block.typeId === "minecraft:air" || block.typeId.includes("grass") || block.typeId.includes("flower") || block.typeId.includes("sapling"))) block.setType(type);
+    } catch {}
+  };
+  const trunkWidth = spec.wide ? 2 : 1;
+  const lean = species === "acacia" ? 2 : 0;
+  for (let dy=0; dy<spec.height; dy++) {
+    for (let tx=0; tx<trunkWidth; tx++) for (let tz=0; tz<trunkWidth; tz++) {
+      const offset = species === "acacia" && dy > 3 ? Math.floor((dy-3)/2) : 0;
+      set(x+tx+offset,y+dy,z+tz,spec.log);
+    }
+  }
+  const topY = y + spec.height - 1;
+  const canopyRadius = spec.radius;
+  for (let dy=-1; dy<=spec.canopy; dy++) {
+    const layerRadius = dy < 1 ? canopyRadius : Math.max(1, canopyRadius - Math.ceil(dy/2));
+    for (let dx=-layerRadius; dx<=layerRadius; dx++) {
+      for (let dz=-layerRadius; dz<=layerRadius; dz++) {
+        const corner = Math.abs(dx)===layerRadius && Math.abs(dz)===layerRadius;
+        if (corner && hash2(x+dx,z+dz,seed+dy) < 0.52) continue;
+        if (species==="spruce" && Math.abs(dx)+Math.abs(dz)>layerRadius+1) continue;
+        set(x+dx,topY+dy,z+dz,spec.leaves);
+      }
+    }
+  }
+  if (species === "mangrove") {
+    for (const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+      for(let step=1;step<=2;step++) set(x+dx*step,y-step,z+dz*step,spec.log);
+    }
+  }
+  entity.remove();
+}
+world.afterEvents.entitySpawn.subscribe(({entity}) => {
+  if (!entity || !entity.typeId.startsWith("blemmverse:treegen_")) return;
+  system.run(() => {
+    try { growTreeFromGenerator(entity); }
+    catch (error) {
+      console.warn(`[BV-Core] Tree generator ${entity.typeId} failed: ${error}`);
+      try { entity.remove(); } catch {}
+    }
+  });
+});
 function oreAt(x, y, z) {
   const roll = hash2(x * 17 + y * 3, z * 19 - y * 5, 313);
   const deep = y <= 0;
@@ -559,12 +618,24 @@ function buildAndEnter(player, slot) {
   const seed = Number(world.getDynamicProperty(property(slot, "seed"))) || 0;
   setConfig(slot, "seedLocked", true);
   ACTIVE_SEED = seed;
-  tell(player, `Preparing ${config.name} (seed ${seed}). Your bv.admin player will load and generate each starting chunk...`);
+  tell(player, `Preparing ${config.name} (seed ${seed}). Moving the bv.admin player into the dimension before loading chunks...`);
 
   system.runJob((function* () {
     let completed = 0;
     const total = tasks.length;
     try {
+      // First transition the admin into the destination dimension exactly once.
+      // Do not query or edit destination blocks until the player's dimension changes.
+      player.teleport({ x: spawnX, y: 180, z: spawnZ }, { dimension });
+      let entered = false;
+      for (let wait = 0; wait < 200; wait++) {
+        try {
+          if (player.dimension.id === CUSTOM_DIMENSION_IDS[slot - 1]) { entered = true; break; }
+        } catch {}
+        yield;
+      }
+      if (!entered) throw new Error("The bv.admin player did not finish entering the destination dimension.");
+
       for (const task of tasks) {
         const key = chunkKey(slot, task.cx, task.cz);
         if (GENERATED.has(key) || world.getDynamicProperty(property(slot, `surface:${task.cx}:${task.cz}`)) === true) {
@@ -580,8 +651,16 @@ function buildAndEnter(player, slot) {
         player.teleport({ x: targetX, y: 180, z: targetZ }, { dimension });
 
         let probe;
-        for (let wait = 0; wait < 100; wait++) {
-          try { probe = dimension.getBlock({ x: task.cx * 16 + 8, y: 80, z: task.cz * 16 + 8 }); } catch {}
+        for (let wait = 0; wait < 200; wait++) {
+          try {
+            // Require the player to finish the teleport and use a block at the
+            // player's actual Y coordinate as the loaded-chunk probe.
+            if (player.dimension.id === CUSTOM_DIMENSION_IDS[slot - 1] &&
+                Math.floor(player.location.x / 16) === task.cx &&
+                Math.floor(player.location.z / 16) === task.cz) {
+              probe = dimension.getBlock({ x: Math.floor(player.location.x), y: Math.floor(player.location.y), z: Math.floor(player.location.z) });
+            }
+          } catch {}
           if (probe) break;
           yield;
         }
@@ -604,10 +683,14 @@ function buildAndEnter(player, slot) {
       // Bring the admin back to the center only after every initial chunk exists.
       player.teleport({ x: spawnX, y: 180, z: spawnZ }, { dimension });
       let centerReady = false;
-      for (let wait = 0; wait < 100; wait++) {
+      for (let wait = 0; wait < 200; wait++) {
         try {
-          const probe = dimension.getBlock({ x: Math.floor(spawnX), y: 80, z: Math.floor(spawnZ) });
-          if (probe) { centerReady = true; break; }
+          if (player.dimension.id === CUSTOM_DIMENSION_IDS[slot - 1] &&
+              Math.floor(player.location.x / 16) === centerCX &&
+              Math.floor(player.location.z / 16) === centerCZ) {
+            const probe = dimension.getBlock({ x: Math.floor(player.location.x), y: Math.floor(player.location.y), z: Math.floor(player.location.z) });
+            if (probe) { centerReady = true; break; }
+          }
         } catch {}
         yield;
       }
