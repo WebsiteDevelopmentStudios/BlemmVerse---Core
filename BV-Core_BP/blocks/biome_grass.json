@@ -19,7 +19,8 @@
         },
         "up": {
           "texture": "bv_grass_top",
-          "render_method": "opaque"
+          "render_method": "opaque",
+          "tint_method": "grass"
         }
       }
     }

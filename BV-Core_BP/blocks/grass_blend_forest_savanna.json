@@ -1,0 +1,30 @@
+{
+  "format_version": "1.21.0",
+  "minecraft": {
+    "block": {
+      "description": {
+        "identifier": "blemmverse:grass_blend_forest_savanna",
+        "menu_category": {
+          "category": "nature"
+        }
+      },
+      "components": {
+        "minecraft:destructible_by_mining": {
+          "seconds_to_destroy": 0.6
+        },
+        "minecraft:loot": "loot_tables/blocks/biome_grass.json",
+        "minecraft:material_instances": {
+          "*": {
+            "texture": "bv_grass_side",
+            "render_method": "opaque"
+          },
+          "up": {
+            "texture": "bv_grass_top",
+            "render_method": "opaque",
+            "tint_method": "grass"
+          }
+        }
+      }
+    }
+  }
+}
