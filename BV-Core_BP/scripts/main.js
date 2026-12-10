@@ -141,54 +141,51 @@ function surfaceBlocks(biome) {
 }
 
 function placeTree(dimension, x, y, z, biome, seed) {
-  const roll = hash2(x, z, seed);
+  // Native feature placement uses Minecraft's own tree shapes instead of hand-built
+  // trunks/canopies. A sapling is placed first, then the tree feature grows instantly.
   if (biome === "desert" || biome.includes("badlands") || biome.includes("peak") || biome === "stony_shore") return;
-  const family = biome.includes("birch") ? "birch" :
-    biome.includes("taiga") || biome === "grove" || biome.includes("snow") || biome === "ice_spikes" ? "spruce" :
-    biome.includes("jungle") ? "jungle" :
-    biome.includes("savanna") ? "acacia" :
-    biome === "dark_forest" ? "dark_oak" :
-    biome === "mangrove_swamp" || biome === "swamp" ? "mangrove" :
-    biome === "cherry_grove" ? "cherry" : "oak";
-  const chance = biome === "plains" || biome === "sunflower_plains" || biome === "meadow" ? 0.006 :
-    biome === "forest" || biome === "flower_forest" ? 0.15 :
-    biome.includes("birch") ? 0.14 : biome.includes("jungle") ? 0.24 :
-    biome.includes("taiga") || biome === "grove" ? 0.13 :
-    biome === "dark_forest" ? 0.23 : biome === "mangrove_swamp" || biome === "swamp" ? 0.12 :
-    biome === "cherry_grove" ? 0.10 : biome.includes("savanna") ? 0.035 : 0.02;
-  if (roll > chance) return;
-  const species = family === "oak" && roll < chance * 0.20 ? "dark_oak" : family;
+  const family = biome.includes("birch") ? "birch"
+    : biome.includes("taiga") || biome === "grove" || biome.includes("snow") ? "spruce"
+    : biome.includes("jungle") ? "jungle"
+    : biome.includes("savanna") ? "acacia"
+    : biome === "dark_forest" ? "dark_oak"
+    : biome === "mangrove_swamp" || biome === "swamp" ? "mangrove"
+    : biome === "cherry_grove" ? "cherry" : "oak";
+  const density = biome === "plains" || biome === "sunflower_plains" || biome === "meadow" ? 0.10
+    : biome === "forest" || biome === "flower_forest" || biome.includes("birch") ? 0.55
+    : biome.includes("jungle") || biome === "dark_forest" ? 0.72
+    : biome.includes("taiga") || biome === "grove" ? 0.48
+    : biome === "mangrove_swamp" || biome === "swamp" ? 0.35
+    : biome === "cherry_grove" ? 0.30
+    : biome.includes("savanna") ? 0.18 : 0.12;
+  if (hash2(Math.floor(x / 12), Math.floor(z / 12), seed + 500) > density) return;
+
   const specs = {
-    oak: ["minecraft:oak_sapling","minecraft:oak_log","minecraft:oak_leaves",4,7,2],
-    birch: ["minecraft:birch_sapling","minecraft:birch_log","minecraft:birch_leaves",5,8,2],
-    spruce: ["minecraft:spruce_sapling","minecraft:spruce_log","minecraft:spruce_leaves",6,10,2],
-    jungle: ["minecraft:jungle_sapling","minecraft:jungle_log","minecraft:jungle_leaves",7,12,3],
-    acacia: ["minecraft:acacia_sapling","minecraft:acacia_log","minecraft:acacia_leaves",5,8,3],
-    dark_oak: ["minecraft:dark_oak_sapling","minecraft:dark_oak_log","minecraft:dark_oak_leaves",6,8,3],
-    mangrove: ["minecraft:mangrove_propagule","minecraft:mangrove_log","minecraft:mangrove_leaves",5,8,3],
-    cherry: ["minecraft:cherry_sapling","minecraft:cherry_log","minecraft:cherry_leaves",5,8,3]
+    oak: ["minecraft:oak_sapling", "minecraft:oak_tree_feature"],
+    birch: ["minecraft:birch_sapling", "minecraft:birch_tree_feature"],
+    spruce: ["minecraft:spruce_sapling", "minecraft:spruce_tree_feature"],
+    jungle: ["minecraft:jungle_sapling", "minecraft:jungle_tree_feature"],
+    acacia: ["minecraft:acacia_sapling", "minecraft:acacia_tree_feature"],
+    dark_oak: ["minecraft:dark_oak_sapling", "minecraft:dark_oak_tree_feature"],
+    mangrove: ["minecraft:mangrove_propagule", "minecraft:mangrove_tree_feature"],
+    cherry: ["minecraft:cherry_sapling", "minecraft:cherry_tree_feature"]
   };
-  const [sapling,trunk,leaves,minHeight,maxHeight,radius]=specs[species];
-  const height=minHeight+Math.floor(hash2(x+31,z-17,seed+41)*(maxHeight-minHeight+1));
-  const base=dimension.getBlock({x,y,z});
-  if(!base || base.typeId!=="minecraft:air") return;
-  base.setType(sapling);
-  base.setType(trunk);
-  for(let dy=1;dy<height;dy++){
-    const log=dimension.getBlock({x,y:y+dy,z});
-    if(log) log.setType(trunk);
-  }
-  const crownY=y+height-2;
-  for(let dy=0;dy<=3;dy++){
-    const layerRadius=dy===3?Math.max(1,radius-1):radius;
-    for(let dx=-layerRadius;dx<=layerRadius;dx++) for(let dz=-layerRadius;dz<=layerRadius;dz++){
-      if(Math.abs(dx)+Math.abs(dz)>layerRadius*2-(dy%2)) continue;
-      const leaf=dimension.getBlock({x:x+dx,y:crownY+dy,z:z+dz});
-      if(leaf && (leaf.typeId==="minecraft:air" || leaf.typeId==="minecraft:short_grass")) leaf.setType(leaves);
-    }
+  const [sapling, feature] = specs[family];
+  const ground = dimension.getBlock({x,y:y-1,z});
+  const base = dimension.getBlock({x,y,z});
+  if (!ground || !base || base.typeId !== "minecraft:air") return;
+  // Leave a full gap between ordinary trunks. Only native 2x2/large tree features
+  // may occupy a wider footprint, and the global 12-block candidate grid separates them.
+  if (!["minecraft:grass_block", "minecraft:dirt", "minecraft:podzol", "minecraft:mud"].includes(ground.typeId)) return;
+  try {
+    base.setType(sapling);
+    const placed = dimension.placeFeature(feature, {x,y,z}, false);
+    if (!placed) base.setType("minecraft:air");
+  } catch (error) {
+    try { base.setType("minecraft:air"); } catch {}
+    console.warn(`[BV-Core] Could not place native tree feature ${feature}: ${error}`);
   }
 }
-
 function oreAt(x, y, z) {
   const roll = hash2(x * 17 + y * 3, z * 19 - y * 5, 313);
   const deep = y <= 0;
@@ -336,7 +333,7 @@ function* generateSurfaceChunk(slot, cx, cz) {
       const overworld = config.type === "overworld" || config.type === "lifesteal";
       const ocean = overworld && h < 62;
       // Deterministic inland ponds and rare lava pools, spaced on broad noise fields.
-      const pond = overworld && !ocean && smoothNoise(x, z, 31, 811) > 0.86 && smoothNoise(x, z, 8, 812) > 0.64;
+      const pond = false; // Avoid disconnected per-column water sources that flow across terrain.
       const lavaPool = overworld && !ocean && !pond && h < 105 && smoothNoise(x, z, 47, 921) > 0.91 && hash2(Math.floor(x/4),Math.floor(z/4),922) > 0.965;
       const waterPool = pond;
       const topY = ocean ? 62 : waterPool ? h + 1 : h;
@@ -425,8 +422,11 @@ function* generateSurfaceChunk(slot, cx, cz) {
           const snow = dimension.getBlock({ x, y: h + 1, z });
           if (snow) snow.setType("minecraft:snow_layer");
         }
-        // Wider spacing: candidate locations are separated by a deterministic density mask.
-        if (hash2(Math.floor(x/2), Math.floor(z/2), 992) < 0.16) trees.push({ x, y: h + 1, z, biome, seed: 991 });
+        // One deterministic tree candidate per 12x12 world grid cell; prevents touching trunks.
+        const cellX = Math.floor(x / 12), cellZ = Math.floor(z / 12);
+        const candidateX = cellX * 12 + 2 + Math.floor(hash2(cellX, cellZ, 992) * 8);
+        const candidateZ = cellZ * 12 + 2 + Math.floor(hash2(cellX, cellZ, 993) * 8);
+        if (x === candidateX && z === candidateZ) trees.push({ x, y: h + 1, z, biome, seed: 991 });
         if ((biome === "plains" || biome === "sunflower_plains" || biome === "flower_forest") && roll < 0.045) {
           const flower = dimension.getBlock({ x, y: h + 1, z });
           if (flower) flower.setType(roll < 0.015 ? "minecraft:poppy" : "minecraft:dandelion");
