@@ -1,0 +1,18 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "BlemmVerse - Profiles",
+    "description": "Separate inventory profiles and private player-owned storage for BV-Core dimensions.",
+    "uuid": "e51a90b2-7d44-4e8f-9c21-5a63d7b80f14",
+    "version": [0, 1, 0],
+    "min_engine_version": [1, 26, 60]
+  },
+  "modules": [
+    { "type": "data", "uuid": "a8b2d1f4-6c30-4e95-8f71-2d9c5b0a3e64", "version": [0, 1, 0] },
+    { "type": "script", "language": "javascript", "uuid": "c4e7a1d9-2b65-4f30-8c92-6d1e5a7b3f08", "version": [0, 1, 0], "entry": "scripts/main.js" }
+  ],
+  "dependencies": [
+    { "module_name": "@minecraft/server", "version": "2.1.0" },
+    { "module_name": "@minecraft/server-ui", "version": "2.0.0" }
+  ]
+}
