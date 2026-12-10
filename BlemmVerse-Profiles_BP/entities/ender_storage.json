@@ -1,5 +1,5 @@
 {
-  "format_version": "1.26.60",
+  "format_version": "1.20.80",
   "minecraft:entity": {
     "description": {
       "identifier": "bvp:ender_storage",
@@ -7,49 +7,40 @@
       "is_summonable": true,
       "is_experimental": false
     },
-    "component_groups": {
-      "bvp:owned": {
-        "minecraft:is_tamed": {},
-        "minecraft:interact": {
-          "interactions": [
-            {
-              "on_interact": {
-                "filters": {
-                  "all_of": [
-                    { "test": "is_family", "subject": "other", "value": "player" }
-                  ]
-                }
-              }
-            }
-          ]
-        }
-      }
-    },
     "components": {
-      "minecraft:type_family": { "family": ["bvp_storage", "inanimate"] },
+      "minecraft:type_family": {
+        "family": ["bvp_storage", "inanimate"]
+      },
       "minecraft:inventory": {
         "container_type": "inventory",
-        "inventory_size": 27,
-        "private": true,
-        "restrict_to_owner": true,
-        "can_be_siphoned_from": false
+        "inventory_size": 27
       },
-      "minecraft:tameable": {
-        "tame_items": ["minecraft:bedrock"],
-        "tame_event": { "event": "bvp:on_tame", "target": "self" }
+      "minecraft:scale": {
+        "value": 0.01
       },
-      "minecraft:scale": { "value": 0.01 },
-      "minecraft:collision_box": { "width": 1.0, "height": 1.0 },
-      "minecraft:physics": { "has_collision": true, "has_gravity": false },
-      "minecraft:pushable": { "is_pushable": false, "is_pushable_by_piston": false },
+      "minecraft:collision_box": {
+        "width": 0.1,
+        "height": 0.1
+      },
+      "minecraft:physics": {
+        "has_gravity": false,
+        "has_collision": false
+      },
+      "minecraft:pushable": {
+        "is_pushable": false,
+        "is_pushable_by_piston": false
+      },
+      "minecraft:health": {
+        "value": 1,
+        "max": 1
+      },
       "minecraft:damage_sensor": {
-        "triggers": [{ "cause": "all", "deals_damage": false }]
-      },
-      "minecraft:despawn": { "despawn_from_distance": false }
-    },
-    "events": {
-      "bvp:on_tame": {
-        "add": { "component_groups": ["bvp:owned"] }
+        "triggers": [
+          {
+            "cause": "all",
+            "deals_damage": false
+          }
+        ]
       }
     }
   }
