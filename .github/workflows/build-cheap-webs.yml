@@ -1,6 +1,10 @@
 name: Build Cheap Webs
 
 on:
+  pull_request:
+    paths:
+      - "Cheap-Webs_BP/**"
+      - ".github/workflows/build-cheap-webs.yml"
   push:
     branches: [main, feature/cheap-webs-addon]
     paths:
