@@ -1,0 +1,46 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Cheap Webs",
+    "description": "Craft cobwebs, secret Ender Pearl stasis, and floating text.",
+    "uuid": "3b85a0be-2d19-4d11-8e2f-4e0b2c8d1a71",
+    "version": [
+      1,
+      0,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      26,
+      50
+    ]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "a09efc12-3f8d-4f6c-94c8-1c8d03cbe221",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "7a3f8b91-9d24-4a6b-8d8f-0a7d6e3b9c12",
+      "version": [
+        1,
+        0,
+        0
+      ],
+      "entry": "scripts/main.js"
+    }
+  ],
+  "dependencies": [
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.4.0-beta"
+    }
+  ]
+}
