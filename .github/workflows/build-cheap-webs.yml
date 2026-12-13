@@ -1,0 +1,42 @@
+name: Build Cheap Webs
+
+on:
+  push:
+    branches: [main, feature/cheap-webs-addon]
+    paths:
+      - "Cheap-Webs_BP/**"
+      - ".github/workflows/build-cheap-webs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate pack
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("Cheap-Webs_BP")
+          manifest = json.loads((root / "manifest.json").read_text())
+          assert manifest["header"]["name"] == "Cheap Webs"
+          assert (root / "scripts/main.js").is_file()
+          for path in root.rglob("*.json"):
+              json.loads(path.read_text())
+          print("Cheap Webs manifest and JSON validated.")
+          PY
+          node --check Cheap-Webs_BP/scripts/main.js
+      - name: Package behavior pack
+        run: |
+          mkdir -p release
+          cd Cheap-Webs_BP
+          zip -qr ../release/Cheap-Webs.mcpack .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cheap-Webs
+          path: release/Cheap-Webs.mcpack
+          if-no-files-found: error
